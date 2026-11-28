@@ -156,6 +156,7 @@ try {
     }
 
     assert.equal(url.origin, 'https://api.stripe.com', 'test does not call real services');
+    assert.equal(options.headers['Stripe-Version'],'2026-04-22.dahlia','all Stripe requests use the pinned API');
     stripeCalls.push(url.pathname);
     const key = options.headers['Idempotency-Key'];
     if (url.pathname === '/v1/prices/price_fixture') {
@@ -197,6 +198,15 @@ try {
   await import('./roadshop-commercial/index.ts');
   await import('./roadshop-stripe-webhook/index.ts');
   const [commercial, webhook] = handlers;
+  const {stripe,STRIPE_API_VERSION}=await import('./shared.ts');
+  equal(STRIPE_API_VERSION,'2026-04-22.dahlia','pin API with documented managed response fields');
+  for(const path of ['subscriptions','payment_intents','invoices','payment_links','charges']){
+    await rejects(()=>stripe(path,{}),/MANAGED_REQUIRED/);
+  }
+  const validWrite={mode:'subscription','managed_payments[enabled]':'true','line_items[0][price]':'price_fixture','line_items[0][quantity]':'1',payment_method_collection:'always'};
+  for(const invalid of [{...validWrite,'managed_payments[enabled]':'false'},{...validWrite,'automatic_tax[enabled]':'true'},{...validWrite,'customer_update[address]':'auto'},{...validWrite,'adaptive_pricing[enabled]':'false'},{...validWrite,'subscription_data[trial_period_days]':'14'},{...validWrite,'line_items[1][price]':'price_other'}]){
+    await rejects(()=>stripe('checkout/sessions',invalid),/MANAGED_REQUIRED/);
+  }
   const call = async (account, action, extra = {}) => {
     const result = await commercial(new Request(base + '/functions/v1/roadshop-commercial', {
       method: 'POST',
