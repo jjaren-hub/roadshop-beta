@@ -17,6 +17,8 @@ export async function db(path:string,method='GET',data?:unknown){const r=await f
 export const rpc=(name:string,data:object)=>db('rpc/'+name,'POST',data);
 export const first=async(path:string)=>(await db(path))[0]||null;
 export async function stripe(path:string,params?:Record<string,string>,idem?:string){if(!testEnabled())throw Error('TEST_DISABLED');const r=await fetch('https://api.stripe.com/v1/'+path,{method:params?'POST':'GET',headers:{Authorization:'Bearer '+stripeKey,'Stripe-Version':'2025-04-30.basil',...(params?{'Content-Type':'application/x-www-form-urlencoded'}:{}),...(idem?{'Idempotency-Key':idem}:{})},...(params?{body:new URLSearchParams(params)}:{}),signal:AbortSignal.timeout(20000)});const j=await r.json();if(!r.ok){if(idem&&r.status===409)throw Error('CHECKOUT_PENDING');throw Error('STRIPE_ERROR')}if(j.livemode===true||j.data?.some((x:any)=>x.livemode===true))throw Error('LIVE_DENIED');return j}
+// Provider response, not application metadata or Dashboard defaults, establishes managed mode.
+export function requireManaged(value:any,live:boolean){if(value?.livemode!==live||value?.managed_payments?.enabled!==true)throw Error('MANAGED_REQUIRED')}
 export const config=()=>first('rs_billing_config?singleton=eq.true');
 export const sub=(id:string)=>first('rs_subscriptions?user_id=eq.'+id);
 export const admin=async(id:string)=>!!await first('rs_admins?select=user_id&user_id=eq.'+id);
@@ -70,6 +72,7 @@ export async function snapshot(owner:string,customer:string,event:any=null){
   const open=subs.filter((s:any)=>!['canceled','incomplete_expired'].includes(s.status));
   if(open.length>1)throw Error('MULTIPLE_SUBSCRIPTIONS');
   const subscription=open[0]||subs.sort((a:any,b:any)=>b.created-a.created||b.id.localeCompare(a.id))[0];
+  if(subscription)requireManaged(subscription,false);
   const item=subscription?.items?.data?.[0], price=item?.price?.id;
   if(subscription&&(subscription.livemode!==false||subscription.customer!==customer||subscription.items?.has_more||
     subscription.items?.data?.length!==1||item.quantity!==1||typeof price!=='string'))throw Error('MANUAL_REVIEW');
@@ -91,4 +94,4 @@ export async function snapshot(owner:string,customer:string,event:any=null){
   });
 }
 export function hostedUrl(v:unknown,host:string){if(typeof v!=='string')throw Error('STRIPE_ERROR');const u=new URL(v);if(u.origin!=='https://'+host||u.username||u.password)throw Error('STRIPE_ERROR');return u.href}
-export function statusError(e:unknown){const code=e instanceof Error?e.message:'';const map:Record<string,[number,string]>={SIGN_IN:[401,'Sign in required'],USER_DENIED:[403,'Access denied'],ADMIN_DENIED:[403,'Administrator access required'],TEST_DISABLED:[503,'Stripe test mode is not configured'],CHECKOUT_DISABLED:[503,'Checkout disabled during beta'],CHECKOUT_PENDING:[409,'Complete or allow the existing checkout to expire first'],MANAGE_EXISTING:[409,'Manage your existing subscription in the billing portal'],MULTIPLE_SUBSCRIPTIONS:[409,'Contact support to review existing subscriptions'],UNKNOWN_PRICE:[409,'Subscription price is not configured'],MANUAL_REVIEW:[503,'Billing status needs review. Refresh billing or contact support'],SIZE_LIMIT:[413,'Request too large'],INVALID_REQUEST:[400,'Invalid request'],FEEDBACK_LIMIT:[429,'Feedback limit reached; try again tomorrow'],LIVE_DENIED:[503,'Live billing is blocked']};return map[code]||[503,'Service unavailable; no payment is confirmed here']}
+export function statusError(e:unknown){const code=e instanceof Error?e.message:'';const map:Record<string,[number,string]>={SIGN_IN:[401,'Sign in required'],USER_DENIED:[403,'Access denied'],ADMIN_DENIED:[403,'Administrator access required'],TEST_DISABLED:[503,'Stripe test mode is not configured'],CHECKOUT_DISABLED:[503,'Checkout disabled during beta'],CHECKOUT_PENDING:[409,'Complete or allow the existing checkout to expire first'],MANAGE_EXISTING:[409,'Manage your existing subscription in the billing portal'],MULTIPLE_SUBSCRIPTIONS:[409,'Contact support to review existing subscriptions'],UNKNOWN_PRICE:[409,'Subscription price is not configured'],MANAGED_REQUIRED:[503,'Managed Payments could not be verified; contact support'],MANUAL_REVIEW:[503,'Billing status needs review. Refresh billing or contact support'],SIZE_LIMIT:[413,'Request too large'],INVALID_REQUEST:[400,'Invalid request'],FEEDBACK_LIMIT:[429,'Feedback limit reached; try again tomorrow'],LIVE_DENIED:[503,'Live billing is blocked']};return map[code]||[503,'Service unavailable; no payment is confirmed here']}
