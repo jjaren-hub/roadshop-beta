@@ -37,6 +37,7 @@ const customerKeys = new Set();
 const dateFields = ['period_end', 'trial_end', 'paid_through', 'test_clock_at'];
 const actions = new Set(['rs_beta_snapshot_revision', 'rs_beta_checkout_reserve', 'rs_beta_apply_snapshot']);
 let beforeProviderRead;
+let sessionManaged = { enabled: true };
 
 try {
   let exec;
@@ -168,7 +169,7 @@ try {
       const body = options.body.toString();
       if (checkoutSessions.has(key)) assert.equal(checkoutSessions.get(key), body);
       checkoutSessions.set(key, body);
-      return Response.json({ customer, status: 'open', url: 'https://checkout.stripe.com/c/pay/cs_test_fixture', livemode: false });
+      return Response.json({ customer, status: 'open', mode: 'subscription', url: 'https://checkout.stripe.com/c/pay/cs_test_fixture', livemode: false, managed_payments: sessionManaged });
     }
     if (url.pathname === '/v1/subscriptions') {
       const view = structuredClone(subscription);
@@ -233,9 +234,18 @@ try {
   equal(customerKeys.size, 1, 'parallel checkout customer creation is idempotent');
   equal(new URLSearchParams([...checkoutSessions.values()][0]).get('subscription_data[trial_period_days]'), '7', 'eligible account gets one seven-day trial');
   const checkoutParams=new URLSearchParams([...checkoutSessions.values()][0]);
-  equal(checkoutParams.get('automatic_tax[enabled]'),'true','automatic tax requested');
-  equal(checkoutParams.get('customer_update[address]'),'auto','billing address updated for tax');
+  equal(checkoutParams.get('managed_payments[enabled]'),'true','explicit Managed Payments required');
+  equal(checkoutParams.has('automatic_tax[enabled]'),false,'unsupported ordinary tax parameter absent');
+  equal(checkoutParams.has('customer_update[address]'),false,'unsupported ordinary address update absent');
   equal(checkoutParams.get('billing_address_collection'),'required','checkout collects tax location');
+
+  for (const invalid of [undefined, null, {enabled:false}, {enabled:'true'}]) {
+    sessionManaged=invalid;
+    const [code, result]=await call('owner','checkout',{mode:'test',plan:'basic'});
+    equal(code,503,'unverified managed checkout rejected');
+    equal(result.url,undefined,'no unmanaged redirect returned');
+  }
+  sessionManaged={enabled:true};
 
   const line = (start, end, extra = {}) => ({
     amount: 499, quantity: 1,
@@ -255,8 +265,14 @@ try {
   subscription = {
     id: 'sub_fixture', customer, status: 'active', created: time - 86400,
     items: { data: [{ id: 'si_fixture', price: { id: 'price_fixture' }, quantity: 1, current_period_end: periodEnd }] },
-    trial_end: time - 100, livemode: false
+    trial_end: time - 100, livemode: false, managed_payments: { enabled: true }
   };
+  for (const invalid of [undefined, null, {enabled:false}, {enabled:'true'}]) {
+    subscription.managed_payments=invalid;
+    equal((await call('owner','refresh',{mode:'test'}))[0],503,'unverified managed subscription refresh denied');
+    equal((await deliver('evt_Unmanaged','customer.subscription.created')).status,503,'unverified managed subscription webhook denied');
+  }
+  subscription.managed_payments={enabled:true};
   invoices = [
     invoice([line(time - 2, periodEnd + 10)], { status: 'open' }),
     invoice([line(time - 2, periodEnd + 20, {
