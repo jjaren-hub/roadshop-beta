@@ -32,7 +32,10 @@ const stripeKey=env('ROADSHOP_STRIPE_LIVE_KEY');
 export const productionProject=base==='${productionURL}';
 export const liveEnabled=()=>productionProject&&env('ROADSHOP_STRIPE_LIVE_ENABLED')==='true'
   &&/^(sk|rk)_live_/.test(stripeKey);
-export const checkoutReady=()=>liveEnabled()&&env('ROADSHOP_STRIPE_TAX_COVERAGE_VERIFIED')==='true';
+export const checkoutReady=()=>liveEnabled()&&(
+  env('ROADSHOP_STRIPE_TAX_COVERAGE_VERIFIED')==='true'||
+  env('ROADSHOP_STRIPE_ALLOW_TAX_UNCOVERED_SALES')==='true'
+);
 export function requireBillingLive(mode:unknown){
   if(mode!=='live'||!liveEnabled())throw Error('CHECKOUT_DISABLED');
 }
