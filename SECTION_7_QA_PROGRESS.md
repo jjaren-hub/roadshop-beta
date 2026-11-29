@@ -557,3 +557,12 @@ COMPLETE for owner review of the documents. After being shown the Terms of Servi
 
 Files modified: SECTION_7_QA_PROGRESS.md. Environment: QA record only. Verification: Git comparison showed no differences in either approved document. Deployment: none. Next action: obtain explicit authorization for production staging with live billing disabled and continue tracking external launch requirements.
 Parent SHA f1df61c9a12448b2d22dfec6b6a3c2ae76406bd3.
+
+
+### Production staging authorization and preflight · 2026-11-28 21:45:35 CST
+
+OWNER AUTHORIZATION COMPLETE: the owner replied “Yes” to deploying the tested release with live Checkout and global subscription enforcement disabled. Scope includes backup, staged migrations and functions, publication of the tested release, and verification. Commercial activation remains a distinct gate.
+
+Preflight COMPLETE. Pinned production RoadShop SHA 9cec511d7eb0f70d0a4b2769c85a3aa4d509b913 and matched the hosted service worker to Git blob f3e2fa0d6539a7cfe8013707a031624f92ce34d0. Recorded live commercial/webhook v1 and JWT flags. Supabase production ref rkxfwkwxdxudzcbufcox is ACTIVE_HEALTHY, with only baseline migration 20261128150714, no release columns, no billing mappings, nine RLS-enabled billing tables, and zero direct anonymous/authenticated billing CRUD. Checkout and enforcement are both false. Downloaded original Actions artifact 15293118592 from tested source 3485e0fb23b68b47151e4f159fc3873c22161888, verified SHA-256 9cc082e41f965b384ef428a5313f3ba42a0883612e2bbd478e130684f6229f2c, 73 asset hashes, 13 packaged client assertions and 27 backend/migration assertions.
+
+BLOCKED before production mutation. The production Supabase organization is Free, which lacks automatic restorable backups. Available connector supports SQL/migration access but does not expose backup management or an authorized direct PostgreSQL credential. Runtime has no configured authenticated backup connection. No usable backup or isolated restore evidence available. Exact next action: confirm a verified restore point or use a secure production database connection to take and verify a logical backup, then apply the approved migrations and follow the existing runbook. No migrations, deployments, billing changes, real transactions, or external communications were made. Files modified: this QA log only. Parent SHA 1906e0261f06b8117edd5216db90b66874cc3f0c.
