@@ -549,3 +549,11 @@ Review candidate 3485e0fb23b68b47151e4f159fc3873c22161888. [Release workflow 462
 
 Defects fixed in this assignment: missing production bindings and artifact validation plus SQL generator delimiter escaping. Existing provider configuration and historical subscriptions preserved. Next action: use the exact tested artifact after consolidated approvals. Pin and back up production, apply staging-only migrations and functions with all controls off, publish and verify the web artifact after production authorization, then obtain separate activation clearance and validate US territory and notices before switching on live Checkout. Leave enforcement off until explicitly authorized after post-deployment verification.
 Parent SHA 3485e0fb23b68b47151e4f159fc3873c22161888.
+
+
+### Owner approval of legal documents · 2026-11-28 21:41:42 CST
+
+COMPLETE for owner review of the documents. After being shown the Terms of Service and Privacy Policy at 3485e0fb23b68b47151e4f159fc3873c22161888, including the online entitlement check for edits, the owner replied “I approve both as they are.” Both files match that revision on the QA branch. The approval covers the drafts as written. This checkpoint records approval only. Production deployment, commercial activation, and global enforcement remain distinct decisions. The Stripe identity and US-only enforcement gates, trial and renewal notice evidence, and business licensing determinations remain open.
+
+Files modified: SECTION_7_QA_PROGRESS.md. Environment: QA record only. Verification: Git comparison showed no differences in either approved document. Deployment: none. Next action: obtain explicit authorization for production staging with live billing disabled and continue tracking external launch requirements.
+Parent SHA f1df61c9a12448b2d22dfec6b6a3c2ae76406bd3.
