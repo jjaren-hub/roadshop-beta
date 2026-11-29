@@ -685,3 +685,12 @@ Parent SHA `c115b0260ddba93668d85e19c6491f76417b954d`.
 Environment: provider and production read-only, QA documentation. Files modified: `SECTION_7_QA_PROGRESS.md`. Tests: read-only live account and both production control checks, business inbox transcript, two successful CI run states. No deployment or changes to Stripe, accounts, or billing. No new defect reproduced. Exact next action: review the escalated Stripe responses and confirm coverage on no-charge trial enrollment and renewals after payment or address changes. Owner actions after responses: regional document approval, business licensing determinations, production signed-in smoke as needed, and separate authorization for paid activation.
 
 Parent SHA `93d5bbc9e842442b1b94a492b9b488b439a22384`.
+
+
+### Owner approval of updated Terms and Privacy Policy · 2026-11-29 07:22:44 CST
+
+COMPLETE for owner document approval. After being directed to the revised wording, the owner confirmed “Ok there approved.” This records joint approval of the Terms of Service, sections 7.4 and 9.1, and Privacy Policy, section 22.1, at `93d5bbc9e842442b1b94a492b9b488b439a22384` for the approved Stripe Managed Payments tax-covered territory. Retain the November 28 approval of the preceding versions. The refreshed document approval item in the earlier checklist is complete. Regional notice review, business licensing and tax determinations, Stripe identity and country-block verification, and separate production publication and paid activation approvals remain open.
+
+Files modified: `SECTION_7_QA_PROGRESS.md`. Environment: QA documentation only. Tests: none. Deployment: none. Next action: continue the Stripe case and remaining launch checks. Use these approved drafts in the later authorized production release after any required regional review. Obtain approval for any additional material wording changes.
+
+Parent SHA `2762c27411be55d1a68269bb9ec65aca87be0ab6`.
