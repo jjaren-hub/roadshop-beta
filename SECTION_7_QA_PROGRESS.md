@@ -487,3 +487,8 @@ COMPLETE for isolated fictional tests: reran 115 baseline assertions. Ran three 
 ### Native reversal evidence · November 28, 2026, 8:15 PM CST
 
 QA source 78e47791a221bcfc554a838d7259c2347c27473a. COMPLETE: GitHub Actions run 46214739729 succeeded against native PostgreSQL, including the baseline and all three fresh reversal databases. Independent Stripe Test charge readback showed succeeded, paid=true, USD 532 cents captured, zero refunded and undisputed for the designated renewal fixture. Files: progress log only. No deployment or further billing changes. Remaining gate and exact next action: await the two new confirmed fixture accounts described above for actual provider-delivered reversals.
+
+
+### Separate reversal fixtures enrolled · 11/28/2026, 8:16:39 PM Central
+
+Parent 4d5b16f. COMPLETE: matched the exact two new confirmed, nonanonymous beta fixture accounts by email and creation timestamp, verified no rs_subscriptions row for either, and enrolled exactly two users via server-managed metadata. No deployment, Stripe writes, subscriptions or charges in this checkpoint. File modified: this log. OWNER ACTION REQUIRED: complete one Managed Payments Basic test trial for each user through beta Billing using its private password, separate signed-in sessions, fictional US details, normal Visa test card for section7-refund-v7@example.com and Stripe asynchronous fraudulent-dispute test Visa ending 3810 for section7-dispute-v7@example.com. Next: independently verify both provider mappings and trials, advance only these two fixtures, issue the refund on its matched charge, observe the dispute on the other and validate paid access after delivery. Do not touch the earlier renewal fixture.
