@@ -694,3 +694,12 @@ COMPLETE for owner document approval. After being directed to the revised wordin
 Files modified: `SECTION_7_QA_PROGRESS.md`. Environment: QA documentation only. Tests: none. Deployment: none. Next action: continue the Stripe case and remaining launch checks. Use these approved drafts in the later authorized production release after any required regional review. Obtain approval for any additional material wording changes.
 
 Parent SHA `2762c27411be55d1a68269bb9ec65aca87be0ab6`.
+
+
+### First EarnKeep production administrator · 2026-11-29 07:26:38 CST
+
+COMPLETE for role assignment. The owner approved granting the first EarnKeep in-app administrator role to the existing verified business login. Confirmed the production project `rkxfwkwxdxudzcbufcox` was active, with no administrators and exactly one eligible target. Inserted one row in the server-only `public.rs_admins` registry. Readback verified exactly one administrator, matched to the approved confirmed login. Anonymous and ordinary authenticated roles have zero direct CRUD privilege on the administrator table. Checkout and global enforcement both remain false. The production Administration route returned HTTP 200.
+
+Environment: production authorization registry and QA documentation. Files modified: `SECTION_7_QA_PROGRESS.md`. Deployment: none. No account creation, credential change, Stripe action, or beta mutation. Signed-in Administration UI was not exercised in this check. Exact next action: owner can sign in with the approved existing account and open the Administration page as part of the signed-in smoke check. All outstanding commercial activation gates remain open.
+
+Parent SHA `d91d725dd3ae066bda90b058641aaac24f06d4a8`.
