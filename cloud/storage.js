@@ -25,7 +25,7 @@ const LocalBooks=(()=>{
   t.oncomplete=()=>resolve(result);t.onabort=()=>reject(err||t.error||Error('Device save failed. Check available storage.'));t.onerror=()=>{};
   try{fn(o,v=>{result=v},fail)}catch(e){fail(e)}
  })}
- const ownerCheck=owner=>{if(typeof owner!=='string'||!owner)throw Error('Sign in to access device records.')};
+ const ownerCheck=owner=>{if(typeof owner!=='string'||!owner||DeviceSession.current?.id!==owner)throw Error('Sign in to the matching account to access device records.')};
  async function canWrite(owner){
   ownerCheck(owner);
   const user=DeviceSession.current,commercial=window.RoadCommercial;

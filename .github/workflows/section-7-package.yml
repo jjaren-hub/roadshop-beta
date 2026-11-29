@@ -1,0 +1,20 @@
+name: Prepare identifiable beta release
+on:
+  push:
+    branches: [main, qa/section-7]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node .github/scripts/package-beta.mjs public-beta
+      - uses: actions/upload-artifact@v4
+        with:
+          name: earnkeep-beta-${{ github.sha }}
+          path: public-beta/
