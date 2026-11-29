@@ -30,3 +30,9 @@ create table public.rs_events (
 );
 grant select, update on public.rs_subscriptions to service_role;
 grant insert on public.rs_events to service_role;
+
+alter table public.rs_billing_config add column enforce_subscription boolean not null default false;
+create table public.rs_promotional_access(user_id uuid,until_at timestamptz);
+create function auth.uid() returns uuid language sql stable as $$
+ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+$$;

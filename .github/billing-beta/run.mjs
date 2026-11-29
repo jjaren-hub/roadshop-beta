@@ -82,6 +82,11 @@ try {
   await exec(await readFile(new URL('./fixture.sql', import.meta.url), 'utf8'));
   await exec(await readFile(new URL('./01-billing.sql', import.meta.url), 'utf8'));
   await exec(await readFile(new URL('./02-managed-proof.sql', import.meta.url), 'utf8'));
+  await exec(await readFile(new URL('./03-managed-write.sql', import.meta.url), 'utf8'));
+  const writable = id => pool.transaction(async client=>{
+    await client.query("select set_config('request.jwt.claim.sub',$1,true)",[id]);
+    return (await client.query('select roadshop_private.can_write() as granted')).rows[0].granted;
+  });
   await pool.query('insert into auth.users (id, raw_app_meta_data) values ($1, $3), ($2, $4)',
     [owner, ordinary, auth.owner.app_metadata, auth.ordinary.app_metadata]);
 
@@ -323,6 +328,7 @@ try {
   refunded=499;
   equal((await deliver('evt_Refund','charge.refunded')).status,200,'refund reconciled');
   equal((await status()).paidThrough,null,'refunded invoice loses its grant');
+  equal(await writable(owner),false,'refund enforced by database predicate');
   refunded=0; disputed=true;
   equal((await deliver('evt_Dispute','charge.dispute.created')).status,200,'dispute resolves customer through charge');
   equal((await status()).paidThrough,null,'open dispute grants no editing period');
@@ -330,6 +336,12 @@ try {
   equal((await deliver('evt_Won','charge.dispute.closed')).status,200,'won dispute reconciled');
   equal((await status()).paidThrough,iso(time+300),'won dispute restores retained payment');
   disputed=false;
+  equal(await writable(owner),true,'verified settled account can write through database policy');
+  equal(await writable(''),false,'anonymous database policy denies');
+  equal(await writable(ordinary),true,'global enforcement off for unenrolled beta users');
+  await pool.query('update public.rs_billing_config set enforce_subscription=true');
+  equal(await writable(ordinary),false,'global enforcement fixture denies account without proof');
+  await pool.query('update public.rs_billing_config set enforce_subscription=false');
   const stripeReads = stripeCalls.length;
   equal((await deliver('evt_Failed1', 'invoice.payment_failed')).status, 200, 'duplicate delivery acknowledged');
   equal(stripeCalls.length, stripeReads, 'duplicate delivery skips provider lookup');
@@ -358,6 +370,7 @@ try {
   invoices = [invoice([line(time - 3, time + 300)])];
   olderInvoices = [];
   equal((await call('owner', 'refresh', { mode: 'test' }))[0], 200, 'refresh reads the verified Stripe test clock');
+  equal(await writable(owner),false,'expired failed renewal denied by database predicate');
   const canceledAtCutoff = await status();
   equal(canceledAtCutoff.billingAsOf, iso(time + 301), 'verified Stripe test clock time reaches client');
   equal(canceledAtCutoff.paidThrough, iso(time + 300), 'expired settlement date is preserved');

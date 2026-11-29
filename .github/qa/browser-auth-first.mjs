@@ -558,8 +558,8 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    assert.equal(await reopened.getByRole('button',{name:'Toggle Billing history',exact:true}).getAttribute('aria-expanded'),'false');
    await reopened.close();
    await page.goto(root+'account.html?switch=1');await page.getByRole('heading',{name:'Your account'}).waitFor();await page.locator('#business').fill('Second fixture');await button('Create workspace').click();await page.getByRole('heading',{name:'Business profile'}).waitFor();
-   await page.goto(root+'billing.html');assert.equal(await historyToggle.getAttribute('aria-expanded'),'true');
    assert.equal((await localSpaces()).length,2);assert.equal(((await localSpaces())[1].books['roadshop-ledger-v1']||[]).length,0);
+   await page.goto(root+'billing.html');assert.equal(await historyToggle.getAttribute('aria-expanded'),'true');
    await page.goto(root+'account.html?switch=1');page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Remove Second fixture',exact:true}).click();await page.getByText('Business removed. Its records are saved under Archived businesses.').waitFor();assert((await localSpaces())[1].books['roadshop-workspace-archive-v1']);await page.locator('#archive-section summary').click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Restore Second fixture',exact:true}).click();await page.getByText('Business restored.').waitFor();assert(!(await localSpaces())[1].books['roadshop-workspace-archive-v1']);
    await page.goto(root+'account.html?switch=1');await button('Fixture '+trade).click();await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();await page.goto(root+'billing.html');assert.equal(await historyToggle.getAttribute('aria-expanded'),'false');await page.goto(root+'reports.html');await page.getByRole('cell',{name:'$100.00',exact:true}).first().waitFor();
  }

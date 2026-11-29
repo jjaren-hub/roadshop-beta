@@ -2,7 +2,7 @@ const env=(k:string)=>Deno.env.get(k)||'';
 export const base=env('SUPABASE_URL'),anon=env('SUPABASE_ANON_KEY'),service=env('SUPABASE_SERVICE_ROLE_KEY'),stripeKey=env('ROADSHOP_STRIPE_TEST_KEY'),app='https://jjaren-hub.github.io/roadshop-beta/';
 // Dedicated beta project after verified separation; no configurable override can target production.
 const betaProject='rwwaejqsgtrmpzwcrfpb';
-const isolatedBeta=base==='https://'+betaProject+'.supabase.co'
+export const isolatedBeta=base==='https://'+betaProject+'.supabase.co'
   && (!env('ROADSHOP_BILLING_BETA_PROJECT_REF')||env('ROADSHOP_BILLING_BETA_PROJECT_REF')===betaProject);
 export const testEnabled=()=>isolatedBeta&&env('ROADSHOP_STRIPE_TEST_ENABLED')==='true'&&/^(sk|rk)_test_/.test(stripeKey);
 export const billingEligible=(account:any)=>account?.app_metadata?.earnkeep_subscription_beta===true;
