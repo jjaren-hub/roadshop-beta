@@ -1,10 +1,30 @@
 const RoadCommercial=window.RoadCommercial=(()=>{
-let cached=null;
+let cached=null,requestVersion=0,accountGeneration=0,accountId=null;
+function invalidate(){requestVersion++;accountGeneration++;cached=null}
+window.cloudClient?.auth?.onAuthStateChange?.((event,session)=>{
+ const next=session?.user?.id||null;
+ if(event==='SIGNED_OUT'||(accountId!==null&&next!==accountId))invalidate();
+ accountId=next;
+});
 const readOnly='Read-only access. Subscribe to add, edit or delete records. You can still view and export existing records.';
 const isBeta=()=>window.location?.origin==='https://jjaren-hub.github.io'&&window.location.pathname.startsWith('/roadshop-beta/');
 const enrolled=user=>isBeta()&&Boolean(user?.id&&!user.is_anonymous&&user.app_metadata?.earnkeep_subscription_beta===true);
 async function call(action,extra={}){if(!window.cloudClient)throw Error('Sign in online first');const {data,error}=await cloudClient.functions.invoke('roadshop-commercial',{body:{action,...extra}});if(error){let message='Commercial service unavailable';try{const j=await error.context?.json();if(j?.error)message=j.error}catch{}throw Error(message)}if(!data||data.error)throw Error(data?.error||'Service unavailable');return data}
-async function load(){let timer;try{const result=await Promise.race([call('status'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Billing status check timed out')),4500)})]);cached=result;return result}finally{clearTimeout(timer)}}
+async function load(){
+ const version=++requestVersion,generation=accountGeneration;
+ let timer;
+ try{
+  const result=await Promise.race([call('status'),new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(Error('Billing status check timed out')),4500);
+  })]);
+  if(generation!==accountGeneration)throw Error('Account changed. Refresh billing.');
+  if(version===requestVersion)cached=result;
+  return result;
+ }catch(error){
+  if(version===requestVersion)cached=null;
+  throw error;
+ }finally{clearTimeout(timer)}
+}
 function paidAccess(subscription, now=Date.now()){
  if(!subscription)return false;
  const {status,periodEnd,trialEnd,paidThrough,billingAsOf}=subscription;

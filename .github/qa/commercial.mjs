@@ -48,3 +48,26 @@ assert.equal(find('a','Privacy Policy').href,'privacy.html');assert.equal(find('
 assert(all().some(n=>n.value==='deletion'));
 const message=all().find(n=>n.tag==='textarea');message.value='Fictional support request';await find('button','Submit request').onclick();assert.deepEqual(calls[0],{action:'feedback',args:{kind:'bug',message:'Fictional support request',attachment:null}});await find('button','View my support requests').onclick();assert(find('p','No requests yet.'));assert.equal(calls[1].action,'myFeedback');
 console.log('PASS support cleanup, contact and legal links, request submission and history: 14 assertions');
+
+// The display cache must lose the previous account's status on sign-out and
+// never restore it from an older in-flight request.
+{
+ let authChanged,invoke;
+ const api={auth:{onAuthStateChange(fn){authChanged=fn}},functions:{invoke:()=>invoke()}};
+ const billing=new Function('window','cloudClient',readFileSync('cloud/commercial.js','utf8')+';return RoadCommercial;')({cloudClient:api},api);
+ authChanged('INITIAL_SESSION',{user:{id:'fixture-a'}});
+ invoke=async()=>({data:{subscription:{status:'active'}}});
+ await billing.load();
+ assert.equal(billing.status.subscription.status,'active');
+ invoke=async()=>({error:new Error('offline')});
+ await assert.rejects(()=>billing.load());
+ assert.equal(billing.status,null);
+ let finish;
+ invoke=()=>new Promise(resolve=>{finish=resolve});
+ const pending=billing.load();
+ authChanged('SIGNED_OUT',null);
+ finish({data:{subscription:{status:'active'}}});
+ await assert.rejects(()=>pending,/Account changed/);
+ assert.equal(billing.status,null);
+ console.log('PASS billing cache invalidation: 5 assertions');
+}
