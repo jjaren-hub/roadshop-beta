@@ -37,6 +37,8 @@ const customerKeys = new Set();
 const dateFields = ['period_end', 'trial_end', 'paid_through', 'test_clock_at'];
 const actions = new Set(['rs_beta_snapshot_revision', 'rs_beta_checkout_reserve', 'rs_beta_apply_snapshot','rs_beta_managed_snapshot','rs_beta_invalidate_proof']);
 let beforeProviderRead;
+let refunded=0,disputed=false,disputeStatus='needs_response';
+
 let sessionManaged = { enabled: true };
 
 try {
@@ -178,6 +180,13 @@ try {
       if (beforeProviderRead) await beforeProviderRead(view);
       return Response.json({ data: view ? [view] : [], has_more: false });
     }
+    const charge={id:'ch_Fixture',customer,currency:'usd',paid:true,livemode:false,amount_refunded:refunded,disputed};
+    if(url.pathname==='/v1/charges/ch_Fixture')return Response.json(charge);
+    if(url.pathname==='/v1/disputes')return Response.json({has_more:false,data:[{charge:charge.id,livemode:false,status:disputeStatus}]});
+    if(url.pathname==='/v1/invoice_payments')return Response.json({has_more:false,data:[{
+      invoice:url.searchParams.get('invoice'),status:'paid',currency:'usd',livemode:false,amount_paid:499,
+      payment:{type:'payment_intent',payment_intent:{customer,livemode:false,latest_charge:charge}}
+    }]});
     if (url.pathname === '/v1/invoices') {
       if (url.searchParams.get('status') !== 'paid') return Response.json({ data: [], has_more: false });
       assert.equal(url.searchParams.get('subscription'), subscription.id);
@@ -217,7 +226,7 @@ try {
     return [result.status, await result.json()];
   };
   const deliver = async (id, type) => {
-    const raw = JSON.stringify({ id, type, livemode: false, data: { object: { id: 'in_fixture', customer } } });
+    const raw = JSON.stringify({ id, type, livemode: false, data: { object: { id: 'in_fixture', customer, charge:'ch_Fixture' } } });
     const at = Math.floor(Date.now() / 1000);
     const signature = createHmac('sha256', signingSecret).update(at + '.' + raw).digest('hex');
     return webhook(new Request(base + '/functions/v1/roadshop-stripe-webhook', {
@@ -311,6 +320,16 @@ try {
   equal((await status()).paidThrough,null,'legacy or invalidated settlement hidden');
   subscription.managed_payments={enabled:true};
   equal((await call('owner','refresh',{mode:'test'}))[0],200,'fresh managed read restores provenance');
+  refunded=499;
+  equal((await deliver('evt_Refund','charge.refunded')).status,200,'refund reconciled');
+  equal((await status()).paidThrough,null,'refunded invoice loses its grant');
+  refunded=0; disputed=true;
+  equal((await deliver('evt_Dispute','charge.dispute.created')).status,200,'dispute resolves customer through charge');
+  equal((await status()).paidThrough,null,'open dispute grants no editing period');
+  disputeStatus='won';
+  equal((await deliver('evt_Won','charge.dispute.closed')).status,200,'won dispute reconciled');
+  equal((await status()).paidThrough,iso(time+300),'won dispute restores retained payment');
+  disputed=false;
   const stripeReads = stripeCalls.length;
   equal((await deliver('evt_Failed1', 'invoice.payment_failed')).status, 200, 'duplicate delivery acknowledged');
   equal(stripeCalls.length, stripeReads, 'duplicate delivery skips provider lookup');
@@ -352,7 +371,7 @@ try {
   equal(client.paidAccess({ status: 'past_due', paidThrough: iso(time + 300) }, (time + 300) * 1000),
     false, 'expiry is exclusive at the exact instant');
   const { rows: events } = await pool.query('select event_id from public.rs_events');
-  equal(events.length, 4, 'separate deliveries recorded and duplicate kept once');
+  equal(events.length, 7, 'separate deliveries recorded and duplicate kept once');
   const terms = await readFile(new URL('../../terms.html', import.meta.url), 'utf8');
   for (const section of ['subscriptions', 'cancellation']) {
     equal(terms.includes('href="#' + section + '"') && terms.includes('id="' + section + '"'), true, 'billing policy section is linked inline');

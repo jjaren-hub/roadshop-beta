@@ -35,6 +35,32 @@ const iso=(seconds:unknown)=>typeof seconds==='number'&&Number.isSafeInteger(sec
 
 const recurringReasons=new Set(['subscription_create','subscription_cycle']);
 
+// An invoice remains marked paid after a refund. Reconcile the underlying
+// settlement before using that invoice as evidence for an editing period.
+async function retainedPayment(invoice:any,customer:string){
+  if(!Number.isSafeInteger(invoice.amount_paid)||invoice.amount_paid<=0)return false;
+  const query=new URLSearchParams({invoice:invoice.id,status:'paid',limit:'100',
+    'expand[]':'data.payment.payment_intent.latest_charge'});
+  const payments=await stripe('invoice_payments?'+query);
+  if(payments.has_more||!Array.isArray(payments.data))throw Error('MANUAL_REVIEW');
+  let retained=0;
+  for(const payment of payments.data){
+    if(payment.invoice!==invoice.id||payment.livemode!==false||payment.status!=='paid'||
+       payment.currency!=='usd'||payment.payment?.type!=='payment_intent')continue;
+    const intent=payment.payment.payment_intent,charge=intent?.latest_charge;
+    if(intent?.livemode!==false||intent.customer!==customer||charge?.customer!==customer||
+       charge?.livemode!==false||charge.currency!=='usd'||charge.paid!==true||
+       charge.amount_refunded!==0||!Number.isSafeInteger(payment.amount_paid)||payment.amount_paid<=0)continue;
+    if(charge.disputed===true){
+      const disputes=await stripe('disputes?'+new URLSearchParams({charge:charge.id,limit:'100'}));
+      if(disputes.has_more||!disputes.data?.length||!disputes.data.every((x:any)=>
+        x.charge===charge.id&&x.livemode===false&&x.status==='won'))continue;
+    }else if(charge.disputed!==false)continue;
+    retained+=payment.amount_paid;
+  }
+  return retained>=invoice.amount_paid;
+}
+
 async function settledThrough(customer:string,subscription:any,item:any,effectiveTime:number){
   const params=new URLSearchParams({customer,subscription:subscription.id,status:'paid',limit:'100'});
   let cutoff=0;
@@ -47,6 +73,7 @@ async function settledThrough(customer:string,subscription:any,item:any,effectiv
          invoice.parent.subscription_details?.subscription!==subscription.id||
          !recurringReasons.has(invoice.billing_reason))continue;
       if(invoice.lines?.has_more)throw Error('MANUAL_REVIEW');
+      let invoiceEnd=0;
       for(const line of invoice.lines?.data||[]){
         const details=line.parent?.subscription_item_details;
         const period=line.period;
@@ -57,8 +84,9 @@ async function settledThrough(customer:string,subscription:any,item:any,effectiv
            !iso(period?.start)||!iso(period?.end)||period.start>effectiveTime||period.end<=period.start)continue;
         // A zero-charge trial invoice is not settlement for a paid period.
         if(invoice.amount_paid===0&&subscription.trial_end&&period.start<subscription.trial_end)continue;
-        cutoff=Math.max(cutoff,period.end);
+        invoiceEnd=Math.max(invoiceEnd,period.end);
       }
+      if(invoiceEnd>cutoff&&await retainedPayment(invoice,customer))cutoff=invoiceEnd;
     }
     if(!invoices.has_more)return iso(cutoff);
     const cursor=invoices.data.at(-1)?.id;
