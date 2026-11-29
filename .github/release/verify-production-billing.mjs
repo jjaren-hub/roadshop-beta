@@ -37,6 +37,10 @@ try{
   await rejects(()=>live.stripe('checkout/sessions',params),/CHECKOUT_DISABLED/);
   check(stripeCalls,0,'launch gate blocks outbound request');
   variables.set('ROADSHOP_STRIPE_US_ONLY_VERIFIED','true');
+  check(live.checkoutReady(),false,'legacy territory flag does not authorize covered-country launch');
+  variables.delete('ROADSHOP_STRIPE_US_ONLY_VERIFIED');
+  variables.set('ROADSHOP_STRIPE_TAX_COVERAGE_VERIFIED','true');
+  check(live.checkoutReady(),true,'verified tax coverage permits checkout when live runtime is enabled');
   await rejects(()=>live.stripe('charges',{}),/MANAGED_REQUIRED/);
   await rejects(()=>live.stripe('checkout/sessions',{...params,'managed_payments[enabled]':'false'}),/MANAGED_REQUIRED/);
   await rejects(()=>live.stripe('checkout/sessions',{...params,'line_items[0][price]':'price_unknown'}),/MANAGED_REQUIRED/);
@@ -51,6 +55,7 @@ try{
   variables.set('ROADSHOP_STRIPE_LIVE_KEY','rk_test_fixture_only');
   check((await load('wrong-credential')).liveEnabled(),false,'test key denied');
   variables.delete('ROADSHOP_STRIPE_LIVE_ENABLED');
+  check(live.checkoutReady(),false,'verified tax coverage alone cannot enable checkout');
   await import(pathToFileURL(resolve(bundle,'roadshop-commercial/index.ts')));
   await import(pathToFileURL(resolve(bundle,'roadshop-stripe-webhook/index.ts')));
   check((await routes[0](new Request(project,{method:'POST',headers:{Origin:'https://jjaren-hub.github.io'}}))).status,403,'beta origin denied');
