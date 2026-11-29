@@ -612,3 +612,13 @@ Rechecked the signed-in Pro dashboard physical snapshot at `2026-11-29 04:42:47 
 Files modified: QA log and the three packaged production migrations applied to schema. No web release or Edge Function change at this checkpoint. No defects observed. Exact next action: deploy the two packaged functions with expected JWT settings, verify disabled controls and function source, then publish the staged web commit. Stripe credentials and endpoint configuration remain activation tasks that require separate authorization.
 
 Parent SHA `ef6e6c914abfd4a1b7ef763e33e5e6c54033e326`.
+
+### Production Edge Functions staged · 2026-11-29 05:31 CST
+
+COMPLETE. Deployed the exact Actions bundle to production `rkxfwkwxdxudzcbufcox`. `roadshop-commercial` v2 deployed with gateway JWT verification on and bundle hash `6af90bae3d68165d14be4c3c879f61aeba2070db801e72c180459d4c553b7bef`. `roadshop-stripe-webhook` v2 deployed with gateway JWT verification off and bundle hash `f66498cde61e5a4dc45047737939b1f1b50a9683ec6c3cab9709ab83b70d38ba`. Retrieved both active bundles and compared all four file copies byte-for-byte with the artifact. Document scan remains v1.
+
+Five independent public endpoint checks passed: production CORS 204 with exact allowed origin, beta origin 403, unauthenticated Checkout 401, staged webhook POST 503 with the explicit disabled response, and webhook GET 405. No payment, auth account or Stripe configuration change. Production Edge Function dashboard had no custom secrets, so there is no provisioning of live key, portal configuration or signing secret in this staging step. The approved signed and unsigned signature fixture evidence remains CI evidence pending actual live webhook activation.
+
+Files modified: QA log only in the QA repository, plus the two deployed production functions. No website publication yet. No defects observed. Exact next action: publish the already checked production web commit by updating RoadShop main from the pinned rollback commit, observe Cloudflare, verify hosted bytes and run smoke checks.
+
+Parent SHA `ef645d092879df5095c0917540bc71b8d67cf5b2`.
