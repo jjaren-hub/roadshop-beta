@@ -464,7 +464,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
      for(const operation of [()=>LocalBooks.list(other),()=>LocalBooks.read(other,original.id),()=>LocalBooks.restore(other,[original])]){
        try{await operation()}catch(error){if(error.message.includes('matching account'))denied++}
      }
-     const backup={...original,id:crypto.randomUUID(),books:{}};
+     const backup={...original,id:crypto.randomUUID(),createdAt:new Date(Date.parse(original.createdAt)+1000).toISOString(),books:{}};
      const copied=await LocalBooks.restore(owner,[backup]);
      const restored=await LocalBooks.read(owner,backup.id);
      const skipped=await LocalBooks.restore(owner,[backup]);
