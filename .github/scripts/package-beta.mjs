@@ -94,8 +94,9 @@ async function productionAsset(path,bytes){
  el(c,'p','Grant editing access to a confirmed EarnKeep account. Grants do not change any existing Stripe subscription.');
  const email=field(c,'Account email','','email');email.required=true;email.maxLength=254;
  const duration=field(c,'Access duration','permanent','text',[['permanent','Permanent'],['date','Through a date']]);
- const through=field(c,'Last day of access (UTC)','','date');through.required=true;through.min=new Date().toISOString().slice(0,10);
- const toggleDate=()=>{through.parentElement.hidden=duration.value!=='date'};
+ const dateField=el(c,'div');
+ const through=field(dateField,'Last day of access (UTC)','','date');through.required=true;through.min=new Date().toISOString().slice(0,10);
+ const toggleDate=()=>{dateField.hidden=duration.value!=='date'};
  duration.onchange=toggleDate;toggleDate();
  const result=el(c,'p');result.setAttribute('role','status');
  async function change(operation){
