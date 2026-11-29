@@ -71,7 +71,7 @@ async function settledThrough(customer:string,subscription:any,item:any,effectiv
       if(invoice.livemode!==false||invoice.status!=='paid'||invoice.customer!==customer||
          invoice.parent?.type!=='subscription_details'||
          invoice.parent.subscription_details?.subscription!==subscription.id||
-         !recurringReasons.has(invoice.billing_reason))continue;
+         (!recurringReasons.has(invoice.billing_reason)&&invoice.billing_reason!=='subscription_update'))continue;
       if(invoice.lines?.has_more)throw Error('MANUAL_REVIEW');
       let invoiceEnd=0;
       for(const line of invoice.lines?.data||[]){
@@ -82,6 +82,10 @@ async function settledThrough(customer:string,subscription:any,item:any,effectiv
            line.pricing?.price_details?.price!==item.price.id||line.quantity!==1||
            !Number.isSafeInteger(line.amount)||line.amount<0||
            !iso(period?.start)||!iso(period?.end)||period.start>effectiveTime||period.end<=period.start)continue;
+        // Ending a trial immediately creates a subscription_update invoice.
+        // Accept only the full Basic line for the item's current paid period.
+        if(invoice.billing_reason==='subscription_update'&&
+           (line.amount!==499||period.start!==item.current_period_start||period.end!==item.current_period_end))continue;
         // A zero-charge trial invoice is not settlement for a paid period.
         if(invoice.amount_paid===0&&subscription.trial_end&&period.start<subscription.trial_end)continue;
         invoiceEnd=Math.max(invoiceEnd,period.end);

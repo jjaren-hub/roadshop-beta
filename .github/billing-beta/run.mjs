@@ -313,6 +313,16 @@ try {
   ];
   equal((await deliver('evt_Paid1', 'invoice.paid')).status, 200, 'webhook persists settlement state');
   equal((await status()).paidThrough, null, 'only settled non-prorated positive or zero subscription items extend access');
+  const excludedInvoices=invoices;
+  subscription.items.data[0].current_period_start=time-2;
+  invoices=[invoice([line(time-2,periodEnd)],{billing_reason:'subscription_update'})];
+  equal((await call('owner','refresh',{mode:'test'}))[0],200,'immediate trial conversion reconciles');
+  equal((await status()).paidThrough,iso(periodEnd),'fully settled regular update line extends access');
+  equal(await writable(owner),true,'converted account can edit');
+  invoices=[invoice([line(time-3,periodEnd)],{billing_reason:'subscription_update'})];
+  await call('owner','refresh',{mode:'test'});
+  equal((await status()).paidThrough,null,'unrelated update period cannot extend access');
+  invoices=excludedInvoices;
   olderInvoices = [invoice([line(time - 3, time + 300)], { id: 'in_older' })];
   subscription.status = 'past_due';
   equal((await deliver('evt_Failed1', 'invoice.payment_failed')).status, 200, 'failed invoice can preserve previously settled access');
