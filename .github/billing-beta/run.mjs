@@ -35,7 +35,7 @@ let stripeCalls = [], dbCalls = [];
 const checkoutSessions = new Map();
 const customerKeys = new Set();
 const dateFields = ['period_end', 'trial_end', 'paid_through', 'test_clock_at'];
-const actions = new Set(['rs_beta_snapshot_revision', 'rs_beta_checkout_reserve', 'rs_beta_apply_snapshot']);
+const actions = new Set(['rs_beta_snapshot_revision', 'rs_beta_checkout_reserve', 'rs_beta_apply_snapshot','rs_beta_managed_snapshot','rs_beta_invalidate_proof']);
 let beforeProviderRead;
 let sessionManaged = { enabled: true };
 
@@ -79,6 +79,7 @@ try {
   }
   await exec(await readFile(new URL('./fixture.sql', import.meta.url), 'utf8'));
   await exec(await readFile(new URL('./01-billing.sql', import.meta.url), 'utf8'));
+  await exec(await readFile(new URL('./02-managed-proof.sql', import.meta.url), 'utf8'));
   await pool.query('insert into auth.users (id, raw_app_meta_data) values ($1, $3), ($2, $4)',
     [owner, ordinary, auth.owner.app_metadata, auth.ordinary.app_metadata]);
 
@@ -99,9 +100,9 @@ try {
       has_function_privilege(role_name, p.oid, 'execute') as execute
     from (values ('anon'),('authenticated'),('service_role')) r(role_name)
     cross join pg_proc p where p.proname in
-      ('rs_beta_snapshot_revision','rs_beta_checkout_reserve','rs_beta_apply_snapshot')
+      ('rs_beta_snapshot_revision','rs_beta_checkout_reserve','rs_beta_apply_snapshot','rs_beta_managed_snapshot','rs_beta_invalidate_proof')
   `);
-  equal(permissions.length, 9, 'all three RPC grants checked against all three client roles');
+  equal(permissions.length, 15, 'all five RPC grants checked against all three client roles');
   for (const row of permissions) equal(row.execute, row.role_name === 'service_role', row.proname + ' privilege');
   await rejects(() => rpc('rs_beta_checkout_reserve', { p_user: ordinary, p_plan: 'basic' }), /USER_DENIED/);
 
@@ -304,6 +305,12 @@ try {
   equal((await status()).paidThrough, iso(time + 300), 'paid-through is read from paginated invoice lines');
   equal((await status()).periodEnd, iso(periodEnd), 'nominal billing date remains separate');
   equal((await call('owner', 'status'))[1].trialEligible, false, 'trial-use survives transition to paid status');
+  subscription.managed_payments={enabled:false};
+  equal((await call('owner','refresh',{mode:'test'}))[0],503,'loss of verified managed status rejected');
+  equal((await status()).status,'unverified','previous verified grant invalidated');
+  equal((await status()).paidThrough,null,'legacy or invalidated settlement hidden');
+  subscription.managed_payments={enabled:true};
+  equal((await call('owner','refresh',{mode:'test'}))[0],200,'fresh managed read restores provenance');
   const stripeReads = stripeCalls.length;
   equal((await deliver('evt_Failed1', 'invoice.payment_failed')).status, 200, 'duplicate delivery acknowledged');
   equal(stripeCalls.length, stripeReads, 'duplicate delivery skips provider lookup');

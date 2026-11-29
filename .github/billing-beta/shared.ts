@@ -72,6 +72,7 @@ export async function snapshot(owner:string,customer:string,event:any=null){
   // Reserve a strictly ordered revision before reading Stripe. Delivery timestamps can tie.
   const revision=await rpc('rs_beta_snapshot_revision',{});
   if(!Number.isSafeInteger(revision)||revision<=0)throw Error('DATABASE_ERROR');
+  try {
   const at=Date.now();
   const params=new URLSearchParams({customer,status:'all',limit:'100','expand[]':'data.test_clock'});
   const list=await stripe('subscriptions?'+params);
@@ -85,14 +86,14 @@ export async function snapshot(owner:string,customer:string,event:any=null){
   if(subscription&&(subscription.livemode!==false||subscription.customer!==customer||subscription.items?.has_more||
     subscription.items?.data?.length!==1||item.quantity!==1||typeof price!=='string'))throw Error('MANUAL_REVIEW');
   const plan=price?await first('rs_plans?stripe_price=eq.'+encodeURIComponent(price)):null;
-  if(subscription&&!plan)throw Error('UNKNOWN_PRICE');
+  if(subscription&&(!plan||plan.code!=='basic'||!plan.enabled||plan.amount_cents!==499||plan.interval!=='month'||plan.stripe_price!==price))throw Error('UNKNOWN_PRICE');
 
   const clock=subscription?.test_clock;
   if(clock&&(clock.livemode!==false||clock.status!=='ready'||!iso(clock.frozen_time)))throw Error('MANUAL_REVIEW');
   const end=item?.current_period_end??subscription?.current_period_end;
   const paidThrough=['active','past_due','unpaid'].includes(subscription?.status)
     ?await settledThrough(customer,subscription,item,clock?.frozen_time??Math.floor(at/1000)):null;
-  return rpc('rs_beta_apply_snapshot',{
+  return await rpc('rs_beta_managed_snapshot',{
     p_user:owner,p_customer:customer,p_subscription:subscription?.id||null,
     p_plan:plan?.code||null,p_status:subscription?.status||'none',
     p_end:iso(end),p_trial:iso(subscription?.trial_end),p_cancel:!!subscription?.cancel_at_period_end,
@@ -100,6 +101,10 @@ export async function snapshot(owner:string,customer:string,event:any=null){
     p_event:event?.id||null,p_type:event?.type||null,
     p_invoice:event?.type?.startsWith('invoice.')?event.data?.object?.id||null:null
   });
+  } catch (error) {
+    await rpc('rs_beta_invalidate_proof',{p_user:owner,p_customer:customer,p_revision:revision});
+    throw error;
+  }
 }
 export function hostedUrl(v:unknown,host:string){if(typeof v!=='string')throw Error('STRIPE_ERROR');const u=new URL(v);if(u.origin!=='https://'+host||u.username||u.password)throw Error('STRIPE_ERROR');return u.href}
 export function statusError(e:unknown){const code=e instanceof Error?e.message:'';const map:Record<string,[number,string]>={SIGN_IN:[401,'Sign in required'],USER_DENIED:[403,'Access denied'],ADMIN_DENIED:[403,'Administrator access required'],TEST_DISABLED:[503,'Stripe test mode is not configured'],CHECKOUT_DISABLED:[503,'Checkout disabled during beta'],CHECKOUT_PENDING:[409,'Complete or allow the existing checkout to expire first'],MANAGE_EXISTING:[409,'Manage your existing subscription in the billing portal'],MULTIPLE_SUBSCRIPTIONS:[409,'Contact support to review existing subscriptions'],UNKNOWN_PRICE:[409,'Subscription price is not configured'],MANAGED_REQUIRED:[503,'Managed Payments could not be verified; contact support'],MANUAL_REVIEW:[503,'Billing status needs review. Refresh billing or contact support'],SIZE_LIMIT:[413,'Request too large'],INVALID_REQUEST:[400,'Invalid request'],FEEDBACK_LIMIT:[429,'Feedback limit reached; try again tomorrow'],LIVE_DENIED:[503,'Live billing is blocked']};return map[code]||[503,'Service unavailable; no payment is confirmed here']}

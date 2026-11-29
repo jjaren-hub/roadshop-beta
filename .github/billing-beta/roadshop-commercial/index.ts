@@ -2,7 +2,16 @@ import {body,user,db,rpc,first,admin,config,sub,stripe,snapshot,testEnabled,bill
 const allowed=new Set([new URL(app).origin]);
 const features=['dashboard','finance','trucking','mechanic','scanner','reports','tax','offline','error'];
 const clean=(s:unknown,max:number)=>typeof s==='string'?s.trim().slice(0,max):'';
-const subscriptionView=(s:any)=>({plan:s?.plan||null,status:s?.status||'none',periodEnd:s?.period_end||null,trialEnd:s?.trial_end||null,paidThrough:s?.paid_through||null,billingAsOf:s?.test_clock_at||null,cancelAtPeriodEnd:!!s?.cancel_at_period_end,trialUsed:!!s?.trial_used,hasCustomer:!!s?.customer_id});
+function subscriptionView(s:any){
+  const verified=!!s?.subscription_id && s.managed_verified_revision!=null &&
+    s.managed_verified_revision===s.beta_snapshot_revision;
+  return {
+    plan:verified?s.plan:null,status:verified?s.status:s?.subscription_id?'unverified':'none',
+    periodEnd:verified?s.period_end:null,trialEnd:verified?s.trial_end:null,
+    paidThrough:verified?s.paid_through:null,billingAsOf:verified?s.test_clock_at:null,
+    cancelAtPeriodEnd:verified&&!!s.cancel_at_period_end,trialUsed:!!s?.trial_used,hasCustomer:!!s?.customer_id
+  };
+}
 Deno.serve(async(req:Request)=>{const origin=req.headers.get('origin')||'',h:Record<string,string>={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'};if(allowed.has(origin))h['Access-Control-Allow-Origin']=origin;const reply=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:h});if(origin&&!allowed.has(origin))return reply({error:'Origin denied'},403);if(req.method==='OPTIONS')return new Response(null,{status:204,headers:h});if(req.method!=='POST')return reply({error:'POST required'},405);
 try{const u=await user(req),b=JSON.parse(await body(req)),id=u.id,a=b.action;
 if(a==='status'){const c=await config(),s=await sub(id),plans=await db('rs_plans?select=code,name,amount_cents,interval,capabilities&enabled=eq.true&order=amount_cents'),promo=await first('rs_promotional_access?select=plan,until_at&user_id=eq.'+id);return reply({plans,subscription:subscriptionView(s),promo:promo&&Date.parse(promo.until_at)>Date.now()?promo:null,trialEligible:billingEligible(u)&&!!c.trial_enabled&&!s?.trial_used&&Date.parse(u.created_at)>=Date.parse(c.eligible_from),trialDays:c.trial_days,checkoutEnabled:billingEligible(u)&&!!c.checkout_enabled&&testEnabled(),checkoutMode:'test',enforcement:c.enforce_subscription,announcement:c.announcement,supportEmail:c.support_email,occupations:c.occupations,flags:c.flags,isAdmin:await admin(id)})}
