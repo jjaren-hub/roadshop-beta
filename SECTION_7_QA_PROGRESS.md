@@ -622,3 +622,11 @@ Five independent public endpoint checks passed: production CORS 204 with exact a
 Files modified: QA log only in the QA repository, plus the two deployed production functions. No website publication yet. No defects observed. Exact next action: publish the already checked production web commit by updating RoadShop main from the pinned rollback commit, observe Cloudflare, verify hosted bytes and run smoke checks.
 
 Parent SHA `ef645d092879df5095c0917540bc71b8d67cf5b2`.
+
+### Production web artifact published · 2026-11-29 05:33 CST
+
+COMPLETE for deployment and hosted integrity. Fast-forwarded RoadShop main from the pinned rollback SHA to release commit `36f3b281b010597ef3c30197d84db0f3e48d9a45`. [Cloudflare Pages deployment](https://418647cc.roadshop.pages.dev/) `418647cc-2359-4310-853c-b29da1fc2769` reported success. `earnkeep.app` published manifest revision `3485e0fb23b68b47151e4f159fc3873c22161888`, worker cache `roadshop-earnkeep-production-3485e0fb23b68b47151e4f159fc3873c22161888` and the expected production CSP, no-sniff, anti-framing and referrer headers. The approved verifier started during propagation and first received the previous HTML fallback. Rerun after Cloudflare success passed **72 hosted hashes** and full production header assertions. Published Cloudflare deployment worker matched the candidate Git blob.
+
+Database recheck shows live Checkout and global enforcement false, seven trial days, zero subscriptions and zero billing events. Legacy database `promotion_codes` remains true. The deployed commercial handler always sends Stripe `allow_promotion_codes=false` and returns no promo in customer status, so the legacy setting cannot enable promotion codes in Checkout. No Stripe settings were changed. Files modified: only the approved public artifact files on the production host branch and this QA log in the QA repository. Existing host infrastructure files were retained. Exact next action: finish production reachability and browser smoke checks, record fixture and live evidence separately, and leave commercial activation gated.
+
+Parent SHA `89a68068401e0098b937b76e16ebf301758bd62a`.
