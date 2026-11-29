@@ -1,20 +1,51 @@
-name: Prepare identifiable beta release
+name: Prepare identifiable EarnKeep releases
 on:
   push:
     branches: [main, qa/section-7]
+    paths-ignore: [SECTION_7_QA_PROGRESS.md]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  package:
+  release:
     runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      CHROMIUM_PATH: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node .github/scripts/package-beta.mjs public-beta
+      - name: Build environment-specific release packages
+        run: |
+          npm install --no-save --ignore-scripts @electric-sql/pglite@0.6.1 playwright-core@1.65.1
+          node .github/scripts/package-beta.mjs public-beta
+          if [[ -f .github/release/build-billing.mjs ]]; then
+            node .github/scripts/package-beta.mjs public-production production
+            node .github/release/build-billing.mjs billing-production
+            node .github/release/verify-production-billing.mjs billing-production node_modules/@electric-sql/pglite/dist/index.js
+          fi
+      - name: Test the exact beta web package
+        run: |
+          qa="$(mktemp -d)"
+          cp -R public-beta/. "$qa/"
+          mkdir "$qa/tests"
+          cp .github/qa/*.mjs "$qa/tests/"
+          ln -s "$PWD/node_modules" "$qa/node_modules"
+          cd "$qa"
+          for suite in release-static finance trucking mechanic insights tax-planning retention reconciliation quote-security commercial offline-vault sw-navigation subscription-browser browser-auth-first; do
+            node "tests/$suite.mjs" || exit 1
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: earnkeep-beta-${{ github.sha }}
           path: public-beta/
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('public-production/release.json') != ''
+        with:
+          name: earnkeep-production-${{ github.sha }}
+          path: |
+            public-production/
+            billing-production/
+            .github/release/PRODUCTION_RELEASE.md
