@@ -591,3 +591,14 @@ Rollback references reverified: production RoadShop main `9cec511d7eb0f70d0a4b27
 Exact next action: obtain authorization for the quoted temporary Supabase restore project or access to an approved isolated restore route. Restore and verify the baseline migration, three accounts and both disabled billing controls on the isolated target. Recheck snapshot freshness and production preflight, then resume the approved staging runbook at the migration step with the original artifact. Keep commercial controls disabled.
 
 Parent SHA ef959a6d32f2386cc2436c68f7307802547270e4.
+
+
+### Owner waiver of isolated restoration · 2026-11-29 05:24 CST
+
+The owner replied “Proced with out the test” after the backup freshness check, the unverified isolated restore and the quoted restore-project cost were explained. The owner authorizes proceeding with the existing staging approval without an isolated restoration test. The isolated restore test was **waived and not run**. Backup freshness remains verified at 2026-11-29 04:42:47 UTC. No restore project was created and no production restore was performed.
+
+Fresh read-only preflight: project `rkxfwkwxdxudzcbufcox` has baseline migration `20261128150714`, three Auth accounts with zero created or updated after the backup, nine RLS-enabled billing tables, zero client billing table grants, absent candidate entitlement columns, zero subscriptions, mappings, reservations and events, and both billing controls false. The connector lists the EarnKeep live Stripe account. The current RoadShop main commit remains `9cec511d7eb0f70d0a4b2769c85a3aa4d509b913`; the hosted worker still matches the pinned Git blob and the hosted CSP names the production project. The original Actions archive SHA-256 matched. All **73 web hashes** and **13 packaged billing client assertions** passed. Candidate revision is `3485e0fb23b68b47151e4f159fc3873c22161888`.
+
+Environment: production read-only and QA log. Files modified: `SECTION_7_QA_PROGRESS.md`. Deployment: no production mutations as of this checkpoint. No additional owner authorization is required for the already approved staging steps. Exact next action: preserve rollback bundles and publication route, then apply only the three approved migrations and publish the tested artifact with Checkout and enforcement off. Commercial launch and Stripe changes remain separately gated.
+
+Parent SHA `07b93ad5d12e07de4a467a18a8191d3658a52ade`.
