@@ -39,6 +39,15 @@ try{
   variables.set('ROADSHOP_STRIPE_US_ONLY_VERIFIED','true');
   check(live.checkoutReady(),false,'legacy territory flag does not authorize covered-country launch');
   variables.delete('ROADSHOP_STRIPE_US_ONLY_VERIFIED');
+  variables.set('ROADSHOP_STRIPE_ALLOW_TAX_UNCOVERED_SALES','false');
+  check(live.checkoutReady(),false,'temporary exception defaults to closed');
+  variables.set('ROADSHOP_STRIPE_ALLOW_TAX_UNCOVERED_SALES','true');
+  check(live.checkoutReady(),true,'approved temporary exception permits Managed Payments checkout');
+  variables.delete('ROADSHOP_STRIPE_LIVE_ENABLED');
+  check(live.checkoutReady(),false,'temporary exception cannot enable a disabled live runtime');
+  variables.set('ROADSHOP_STRIPE_LIVE_ENABLED','true');
+  variables.delete('ROADSHOP_STRIPE_ALLOW_TAX_UNCOVERED_SALES');
+  check(live.checkoutReady(),false,'removing the temporary exception restores the coverage requirement');
   variables.set('ROADSHOP_STRIPE_TAX_COVERAGE_VERIFIED','true');
   check(live.checkoutReady(),true,'verified tax coverage permits checkout when live runtime is enabled');
   await rejects(()=>live.stripe('charges',{}),/MANAGED_REQUIRED/);
