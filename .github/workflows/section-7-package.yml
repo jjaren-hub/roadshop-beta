@@ -23,8 +23,10 @@ jobs:
           node .github/scripts/package-beta.mjs public-beta
           if [[ -f .github/release/build-billing.mjs ]]; then
             node .github/scripts/package-beta.mjs public-production production
+            node .github/release/verify-production-web.mjs public-production
             node .github/release/build-billing.mjs billing-production
             node .github/release/verify-production-billing.mjs billing-production node_modules/@electric-sql/pglite/dist/index.js
+            cp .github/release/PRODUCTION_RELEASE.md billing-production/
           fi
       - name: Test the exact beta web package
         run: |
@@ -48,4 +50,3 @@ jobs:
           path: |
             public-production/
             billing-production/
-            .github/release/PRODUCTION_RELEASE.md

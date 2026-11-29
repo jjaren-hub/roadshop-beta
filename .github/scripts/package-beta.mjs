@@ -58,8 +58,9 @@ async function productionAsset(path,bytes){
     const start=source.indexOf('const isBeta='),end=source.indexOf('async function call(',start);
     assert(start>=0&&end>start,'Billing profile markers missing');
     source=source.slice(0,start)+
-      "const enrolled=user=>window.location?.origin==='https://earnkeep.app'&&Boolean(user?.id&&!user.is_anonymous);\n"+
+      "const enrolled=user=>Boolean(user?.id&&!user.is_anonymous);\n"+
       source.slice(end);
+    source=source.replace('if(!enrolled(user))return true;', "if(!enrolled(user)||window.location?.origin!=='https://earnkeep.app')return false;");
     source=source.replace('return await current()&&(paidAccess(status.subscription)||Date.parse(status.promo?.until_at)>Date.now());',
       'return await current()&&(status.enforcement===false||paidAccess(status.subscription));');
     source=source.replace('function access(s){return !s?.enforcement||paidAccess(s.subscription)||Date.parse(s.promo?.until_at)>Date.now()}',

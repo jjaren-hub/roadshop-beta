@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 const [bin, pgModule, reversalCase] = process.argv.slice(2);
 assert(bin && pgModule, 'Pass the PostgreSQL bin directory and pg module, or --wasm and the PGlite module');
-assert([undefined,'refund','dispute-won','dispute-lost'].includes(reversalCase),'Unknown reversal fixture');
+assert([undefined,'refund','dispute-won','dispute-lost','renewal'].includes(reversalCase),'Unknown reversal fixture');
 const wasm = bin === '--wasm';
 const cluster = await mkdtemp(join(tmpdir(), 'earnkeep-billing-pg-'));
 const data = join(cluster, 'data');
@@ -326,7 +326,35 @@ try {
   if(reversalCase){
     // Each invocation owns its database and starts with one verified paid period.
     const startChecks=checks;
-    if(reversalCase==='refund'){
+    if(reversalCase==='renewal'){
+      const nextEnd=periodEnd+30*86400;
+      subscription.status='past_due';
+      subscription.test_clock={livemode:false,status:'ready',frozen_time:periodEnd-1};
+      equal((await deliver('evt_CycleDeclined','invoice.payment_failed')).status,200,'decline delivered');
+      equal(await writable(owner),true,'original settled period remains usable before expiry');
+      subscription.test_clock.frozen_time=periodEnd;
+      equal((await call('owner','refresh',{mode:'test'}))[0],200,'updated provider time verified');
+      equal(await writable(owner),false,'failed renewal expires exactly on the settlement boundary');
+      subscription.status='active';
+      subscription.items.data[0].current_period_start=periodEnd;
+      subscription.items.data[0].current_period_end=nextEnd;
+      invoices=[invoice([line(periodEnd,nextEnd)])];
+      equal((await deliver('evt_CycleRecovered','invoice.paid')).status,200,'settled retry delivered');
+      equal((await status()).paidThrough,iso(nextEnd),'monthly renewal grants the new period');
+      equal(await writable(owner),true,'settlement restores editing access');
+      subscription.cancel_at_period_end=true;
+      equal((await deliver('evt_ScheduleCancel','customer.subscription.updated')).status,200,'period-end cancellation delivered');
+      equal((await status()).cancelAtPeriodEnd,true,'schedule displayed');
+      equal(await writable(owner),true,'scheduled cancellation retains current paid time');
+      subscription.cancel_at_period_end=false;
+      equal((await deliver('evt_Reactivated','customer.subscription.updated')).status,200,'reactivation delivered');
+      equal((await status()).cancelAtPeriodEnd,false,'reactivation clears cancel schedule');
+      equal((await status()).paidThrough,iso(nextEnd),'reactivation preserves settlement');
+    }else if(reversalCase==='refund'){
+      refunded=100;
+      equal((await deliver('evt_PartialRefund','refund.updated')).status,200,'partial refund delivered');
+      equal((await status()).paidThrough,null,'partial refund removes settlement pending review');
+      equal(await writable(owner),false,'partial refund disables editing');
       refunded=499;
       equal((await deliver('evt_FullRefund','charge.refunded')).status,200,'refund delivered');
       equal((await status()).paidThrough,null,'refunded invoice withdrawn');
@@ -345,7 +373,7 @@ try {
       equal((await deliver('evt_Late','charge.dispute.updated')).status,200,'delayed update delivered');
       equal(await writable(owner),won,'delayed event preserves current provider outcome');
     }
-    console.log('PASS isolated '+reversalCase+' fixture: '+(checks-startChecks)+' reversal assertions');
+    console.log('PASS isolated '+reversalCase+' fixture: '+(checks-startChecks)+' scenario assertions');
     return;
   }
   invoices=[invoice([line(time-3,periodEnd)],{billing_reason:'subscription_update'})];
