@@ -31,3 +31,8 @@ jobs:
         run: npm install --no-save --ignore-scripts pg@8.16.3
       - name: Test the candidate with concurrent database connections and fictional Stripe
         run: node .github/billing-beta/run.mjs "$PG_BIN" "$PWD/node_modules/pg/lib/index.js"
+      - name: Verify refund and dispute outcomes in separate disposable databases
+        run: |
+          for scenario in refund dispute-won dispute-lost; do
+            node .github/billing-beta/run.mjs "$PG_BIN" "$PWD/node_modules/pg/lib/index.js" "$scenario" || exit 1
+          done

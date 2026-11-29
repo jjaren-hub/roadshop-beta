@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [bin, pgModule] = process.argv.slice(2);
+const [bin, pgModule, reversalCase] = process.argv.slice(2);
 assert(bin && pgModule, 'Pass the PostgreSQL bin directory and pg module, or --wasm and the PGlite module');
+assert([undefined,'refund','dispute-won','dispute-lost'].includes(reversalCase),'Unknown reversal fixture');
 const wasm = bin === '--wasm';
 const cluster = await mkdtemp(join(tmpdir(), 'earnkeep-billing-pg-'));
 const data = join(cluster, 'data');
@@ -41,6 +42,9 @@ let refunded=0,disputed=false,disputeStatus='needs_response';
 
 let sessionManaged = { enabled: true };
 
+await runFixture();
+
+async function runFixture(){
 try {
   let exec;
   if (wasm) {
@@ -319,6 +323,31 @@ try {
   equal((await call('owner','refresh',{mode:'test'}))[0],200,'immediate trial conversion reconciles');
   equal((await status()).paidThrough,iso(periodEnd),'fully settled regular update line extends access');
   equal(await writable(owner),true,'converted account can edit');
+  if(reversalCase){
+    // Each invocation owns its database and starts with one verified paid period.
+    const startChecks=checks;
+    if(reversalCase==='refund'){
+      refunded=499;
+      equal((await deliver('evt_FullRefund','charge.refunded')).status,200,'refund delivered');
+      equal((await status()).paidThrough,null,'refunded invoice withdrawn');
+      equal(await writable(owner),false,'refund disables editing');
+      equal((await deliver('evt_FullRefund','charge.refunded')).status,200,'duplicate acknowledged');
+      equal(await writable(owner),false,'duplicate cannot restore editing');
+    }else{
+      disputed=true;
+      equal((await deliver('evt_Open','charge.dispute.created')).status,200,'dispute opened');
+      equal(await writable(owner),false,'open dispute blocks editing');
+      const won=reversalCase==='dispute-won';
+      disputeStatus=won?'won':'lost';
+      equal((await deliver('evt_Closed','charge.dispute.closed')).status,200,'resolution delivered');
+      equal((await status()).paidThrough,won?iso(periodEnd):null,'resolution cutoff');
+      equal(await writable(owner),won,'database applies final dispute result');
+      equal((await deliver('evt_Late','charge.dispute.updated')).status,200,'delayed update delivered');
+      equal(await writable(owner),won,'delayed event preserves current provider outcome');
+    }
+    console.log('PASS isolated '+reversalCase+' fixture: '+(checks-startChecks)+' reversal assertions');
+    return;
+  }
   invoices=[invoice([line(time-3,periodEnd)],{billing_reason:'subscription_update'})];
   await call('owner','refresh',{mode:'test'});
   equal((await status()).paidThrough,null,'unrelated update period cannot extend access');
@@ -408,4 +437,5 @@ try {
   } finally {
     await rm(cluster, { recursive: true, force: true });
   }
+}
 }
