@@ -62,9 +62,12 @@ async function productionAsset(path,bytes){
       source.slice(end);
     source=source.replace('if(!enrolled(user))return true;', "if(!enrolled(user)||window.location?.origin!=='https://earnkeep.app')return false;");
     source=source.replace('return await current()&&(paidAccess(status.subscription)||Date.parse(status.promo?.until_at)>Date.now());',
-      'return await current()&&(status.enforcement===false||paidAccess(status.subscription));');
+      'return await current()&&access(status);');
     source=source.replace('function access(s){return !s?.enforcement||paidAccess(s.subscription)||Date.parse(s.promo?.until_at)>Date.now()}',
-      'function access(s){return s?.enforcement===false||paidAccess(s?.subscription)}');
+      String.raw`function access(s){
+ return s?.enforcement===false||paidAccess(s?.subscription)||
+   s?.promo?.permanent===true||Date.parse(s?.promo?.expiresAt)>Date.now();
+}`);
     source=source.replace("const until=Object.hasOwn(subscription,'paidThrough')?paidThrough:periodEnd;",'const until=paidThrough;');
     source=source.replace("(info.checkoutMode===undefined||info.checkoutMode==='test')","info.checkoutMode==='live'");
     source=source.replace("if(!testEnabled(data.user,info))","if(action==='checkout'?!testEnabled(data.user,info):!enrolled(data.user)||info.billingEnabled!==true||info.checkoutMode!=='live')");
@@ -85,7 +88,40 @@ async function productionAsset(path,bytes){
   if(path==='commercial.js')source=source.replace("if(enabled)await C.call('refresh'","if(info.billingEnabled)await C.call('refresh'")
     .replace('portal.disabled=!enabled','portal.disabled=!info.billingEnabled')
     .replace('invoices.disabled=!enabled','invoices.disabled=!info.billingEnabled')
-    .replace('resume.disabled=!enabled','resume.disabled=!info.billingEnabled');
+    .replace('resume.disabled=!enabled','resume.disabled=!info.billingEnabled')
+    .replace('async function administration(){',String.raw`function freeAccessAdmin(){
+ const c=card(root,'Free access');
+ el(c,'p','Grant editing access to a confirmed EarnKeep account. Grants do not change any existing Stripe subscription.');
+ const email=field(c,'Account email','','email');email.required=true;email.maxLength=254;
+ const duration=field(c,'Access duration','permanent','text',[['permanent','Permanent'],['date','Through a date']]);
+ const through=field(c,'Last day of access (UTC)','','date');through.required=true;through.min=new Date().toISOString().slice(0,10);
+ const toggleDate=()=>{through.parentElement.hidden=duration.value!=='date'};
+ duration.onchange=toggleDate;toggleDate();
+ const result=el(c,'p');result.setAttribute('role','status');
+ async function change(operation){
+  result.textContent='';
+  if(!email.reportValidity())return;
+  const account=email.value.trim();
+  const dated=operation==='grant'&&duration.value==='date';
+  if(dated&&!through.reportValidity())return;
+  const throughDate=dated?through.value:null;
+  if(operation==='grant'&&!confirm('Grant '+(dated?'free access through '+throughDate+' (UTC)':'permanent free access')+' to '+account+'?'))return;
+  if(operation==='revoke'&&!confirm('Revoke free access for '+account+'?'))return;
+  const updated=await C.call('adminFreeAccess',{email:account,operation,throughDate});
+  const access=updated.access;
+  const description=access?(access.permanent?'Permanent free access':'Free access through '+access.throughDate+' (UTC)'):'No active free access';
+  result.textContent=updated.email+' · '+description;
+ }
+ btn(c,'Check access',()=>change('check'));
+ btn(c,'Grant free access',()=>change('grant')).className='primary';
+ btn(c,'Revoke free access',()=>change('revoke'));
+}
+async function administration(){`)
+    .replace(/^const p=card\(root,'Promotional access'\);.*$/m,'freeAccessAdmin();')
+    .replace("if(info.promo)metric(c,'Promotional access until',new Date(info.promo.until_at).toLocaleDateString());",
+      "if(info.promo)metric(c,'Free access',info.promo.permanent?'Permanent':'Through '+new Date(Date.parse(info.promo.expiresAt)-86400000).toISOString().slice(0,10)+' (UTC)');")
+    .replace("if(!enabled)el(p,'p','Checkout is currently unavailable.');",
+      "if(info.promo)el(p,'p','Free access is active for your account.');else if(!enabled)el(p,'p','Checkout is currently unavailable.');");
   assert(!/rwwaejqsgtrmpzwcrfpb|earnkeep_subscription_beta|subscription-preview\.|cs_test_|roadshop-beta\//.test(source),'Beta surface in '+path);
   return source;
 }

@@ -72,6 +72,17 @@ try{
   check((await routes[1](new Request(project,{method:'POST'}))).status,503,'webhook disabled by default');
 
   await db.exec(await readFile(new URL('../billing-beta/fixture.sql',import.meta.url),'utf8'));
+  await db.exec(`
+    alter table auth.users add column email text, add column email_confirmed_at timestamptz;
+    alter table public.rs_promotional_access
+      add primary key (user_id), add column plan text not null, add column reason text not null;
+    create table public.rs_admins(user_id uuid primary key);
+    create table public.rs_admin_audit(actor uuid, action text);
+    grant usage on schema roadshop_private to service_role;
+    grant select on public.rs_admins to service_role;
+    grant select,insert,update,delete on public.rs_promotional_access to service_role;
+    grant insert on public.rs_admin_audit to service_role;
+  `);
   const migrationPath=resolve(bundle,'migrations');
   const files=(await readdir(migrationPath)).sort();
   const first=await readFile(resolve(migrationPath,files[0]),'utf8');
@@ -86,7 +97,9 @@ try{
     and has_function_privilege('service_role',oid,'EXECUTE')) as restricted, count(*)::int as count
     from pg_proc where pronamespace='public'::regnamespace and proname like 'rs_live_%'`);
   check(grants.rows,[{restricted:true,count:5}],'live RPCs remain service-only');
-  await db.query('insert into auth.users values ($1,now(),false,\'{}\')',[id]);
+
+  await db.query(`insert into auth.users (id,created_at,is_anonymous,raw_app_meta_data,email,email_confirmed_at)
+    values ($1,now(),false,'{}','driver@example.test',now())`,[id]);
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);
   async function writeAllowed(expected){
     check((await db.query('select roadshop_private.can_write() as allowed')).rows[0].allowed,expected,'write authorization');
@@ -106,5 +119,37 @@ try{
   await db.exec("update public.rs_subscriptions set status='canceled'");
   await writeAllowed(false);
   await rejects(()=>db.query("select public.rs_live_checkout_reserve($1,'basic')",[id]),/CHECKOUT_DISABLED/);
+  const adminId='10000000-0000-4000-8000-000000000002';
+  await db.query('insert into public.rs_admins values ($1)',[adminId]);
+  const manage=(actor,operation,email='driver@example.test',date=null)=>
+    db.query('select public.rs_admin_free_access($1,$2,$3,$4) as result',[actor,operation,email,date])
+      .then(r=>r.rows[0].result.access);
+  const security=await db.query(`
+    select
+      not has_function_privilege('authenticated','public.rs_admin_free_access(uuid,text,text,date)','execute') as client_blocked,
+      not has_function_privilege('authenticated','roadshop_private.resolve_free_access_account(text)','execute') as private_blocked
+  `);
+  check(security.rows,[{client_blocked:true,private_blocked:true}],'clients cannot execute the grant or email lookup');
+  await db.exec('set role service_role');
+  try{
+    await rejects(()=>manage(id,'grant'),/ADMIN_DENIED/);
+    await rejects(()=>manage(adminId,'grant','unknown@example.test'),/CONFIRMED_ACCOUNT_REQUIRED/);
+    await rejects(()=>manage(adminId,'grant','driver@example.test','2000-01-01'),/INVALID_ACCESS_DATE/);
+    check(await manage(adminId,'grant','Driver@Example.test'),{permanent:true,throughDate:null},'permanent access bound to an exact confirmed email');
+  }finally{await db.exec('reset role');}
+  await writeAllowed(true);
+  await db.exec("update public.rs_promotional_access set until_at=now()-interval '1 second'");
+  await writeAllowed(false);
+  await db.exec('set role service_role');
+  try{
+    check(await manage(adminId,'check'),null,'expired grants are inactive');
+    const date='2099-12-31';
+    check(await manage(adminId,'grant','driver@example.test',date),{permanent:false,throughDate:date},'dated grant through the selected UTC day');
+  }finally{await db.exec('reset role');}
+  await writeAllowed(true);
+  await db.exec('set role service_role');
+  try{check(await manage(adminId,'revoke'),null,'revoke removes free access');}
+  finally{await db.exec('reset role');}
+  await writeAllowed(false);
   console.log('PASS '+checks+' production environment, rollout and entitlement assertions');
 }finally{await db.close();}

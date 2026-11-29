@@ -54,6 +54,8 @@ shared = replace(shared,"const params=new URLSearchParams({customer,status:'all'
 shared = replace(shared,"if(subscription&&(!plan||","if(subscription&&(price!==fixedPrice||!plan||");
 shared = replace(shared,"  if(clock&&(clock.livemode!==true||clock.status!=='ready'||!iso(clock.frozen_time)))throw Error('MANUAL_REVIEW');","  if(clock)throw Error('MANUAL_REVIEW');");
 shared = replace(shared,"p_test_clock_at:iso(clock?.frozen_time)","p_test_clock_at:null");
+shared = replace(shared,"'USER_DENIED','FEEDBACK_LIMIT'","'USER_DENIED','FEEDBACK_LIMIT','INVALID_REQUEST','CONFIRMED_ACCOUNT_REQUIRED','INVALID_ACCESS_DATE','LEGACY_ACCESS_EXISTS'");
+shared = replace(shared,"INVALID_REQUEST:[400,'Invalid request'],","INVALID_REQUEST:[400,'Invalid request'],CONFIRMED_ACCOUNT_REQUIRED:[404,'Enter the email of an existing, confirmed EarnKeep account'],INVALID_ACCESS_DATE:[400,'Choose an expiration date today or later (UTC)'],LEGACY_ACCESS_EXISTS:[409,'This account has an older grant. Contact support to update access.'],FREE_ACCESS_ACTIVE:[409,'This account already has free access'],");
 await write('shared.ts', shared.replaceAll('beta_snapshot_revision','live_snapshot_revision')
   .replace('Checkout disabled during beta','Billing is currently unavailable')
   .replace("LIVE_DENIED:[503,'Live billing is blocked']","TEST_DENIED:[503,'Sandbox response rejected']"));
@@ -64,15 +66,32 @@ commercial = commercial.replace('testEnabled,billingEligible,requireBillingBeta'
   .replaceAll('requireBillingBeta(u,b.mode)','requireBillingLive(b.mode)')
   .replaceAll('price.livemode!==false','price.livemode!==true').replaceAll('requireManaged(session,false)','requireManaged(session,true)');
 commercial = replace(commercial,"&enabled=eq.true&order=amount_cents","&enabled=eq.true&code=eq.basic&order=amount_cents");
-commercial = replace(commercial,"promo=await first('rs_promotional_access?select=plan,until_at&user_id=eq.'+id)","promo=null");
+commercial = replace(commercial,"promo=await first('rs_promotional_access?select=plan,until_at&user_id=eq.'+id)","promo=await freeAccess(id)");
 commercial = replace(commercial,"promo:promo&&Date.parse(promo.until_at)>Date.now()?promo:null,trialEligible:billingEligible(u)&&","promo,trialEligible:");
-commercial = replace(commercial,"checkoutEnabled:billingEligible(u)&&!!c.checkout_enabled&&testEnabled(),checkoutMode:'test'","checkoutEnabled:!!c.checkout_enabled&&checkoutReady(),billingEnabled:liveEnabled(),checkoutMode:'live'");
+commercial = replace(commercial,"checkoutEnabled:billingEligible(u)&&!!c.checkout_enabled&&testEnabled(),checkoutMode:'test'","checkoutEnabled:!promo&&!!c.checkout_enabled&&checkoutReady(),billingEnabled:liveEnabled(),checkoutMode:'live'");
 commercial = replace(commercial,"if(!c.checkout_enabled)throw Error('CHECKOUT_DISABLED');","if(!c.checkout_enabled||!checkoutReady())throw Error('CHECKOUT_DISABLED');");
 commercial = replace(commercial,"const price=await stripe('prices/'+encodeURIComponent(r.price));","if(r.price!==fixedPrice)throw Error('UNKNOWN_PRICE');const price=await stripe('prices/'+encodeURIComponent(r.price));");
 commercial = replace(commercial,"allow_promotion_codes:String(!!r.promotion)","allow_promotion_codes:'false'");
 commercial = replace(commercial,"{customer:s.customer_id,return_url:","{customer:s.customer_id,configuration:portalConfig(),return_url:");
-commercial = replace(commercial,"if(a==='adminPromo'){","if(a==='adminPromo')throw Error('INVALID_REQUEST');\nif(false){");
+commercial = replace(commercial,"if(a==='adminPromo'){","if(a==='adminFreeAccess')return reply(await changeFreeAccess(id,b));\nif(false){");
 commercial = commercial.replace(/^if\(false\)\{.*\n/m,'');
+commercial = replace(commercial,"function subscriptionView(s:any){",String.raw`async function freeAccess(id:string){
+  const p=await first('rs_promotional_access?select=until_at&plan=eq.basic&reason=eq.complimentary-access&user_id=eq.'+id);
+  if(p?.until_at==='infinity')return {permanent:true,expiresAt:null};
+  if(Date.parse(p?.until_at)>Date.now())return {permanent:false,expiresAt:p.until_at};
+  return null;
+}
+async function changeFreeAccess(actor:string,b:any){
+  const operation=b.operation,email=typeof b.email==='string'?b.email.trim():null;
+  const through=b.throughDate??null;
+  if(!['check','grant','revoke'].includes(operation)||!email||email.length>254||
+    (through!==null&&(operation!=='grant'||typeof through!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(through)||
+      !Number.isFinite(Date.parse(through))||new Date(through).toISOString().slice(0,10)!==through)))
+    throw Error('INVALID_REQUEST');
+  return await rpc('rs_admin_free_access',{p_actor:actor,p_operation:operation,p_email:email,p_through:through});
+}
+function subscriptionView(s:any){`);
+commercial = replace(commercial,"const s=await sub(id);if(s?.customer_id)await snapshot(id,s.customer_id);", "if(await freeAccess(id))throw Error('FREE_ACCESS_ACTIVE');\nconst s=await sub(id);if(s?.customer_id)await snapshot(id,s.customer_id);");
 await write('roadshop-commercial/index.ts', commercial.replaceAll('beta_snapshot_revision','live_snapshot_revision'));
 
 let webhook = (await read('roadshop-stripe-webhook/index.ts'))
@@ -105,4 +124,6 @@ writePolicy = writePolicy.replace(/-- Leave shared[^\n]*\n-- beta users[^\n]*\n/
 for (const [name, body] of [['01-ledger',initial],['02-proof',proof],['03-write-policy',writePolicy]]) {
   await write('migrations/'+name+'.sql', body);
 }
-console.log('Prepared production-bound functions and three gated migrations');
+await write('migrations/04-free-access.sql',
+  await readFile(new URL('./04-free-access.sql', import.meta.url),'utf8'));
+console.log('Prepared production-bound functions and migrations');
