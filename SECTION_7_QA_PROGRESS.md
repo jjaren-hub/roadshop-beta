@@ -725,3 +725,9 @@ The owner reported that add, edit, and delete operations were available without 
 Enabled subscription enforcement on the production singleton. An independent readback confirmed Checkout enabled, enforcement enabled, and the seven-day trial enabled. Two row-level security policies reference the write gate. Reviewed the deployed client source and confirmed that signed-in record writes request a fresh billing status, while reading records uses the account's existing local data. No Stripe transaction was created for this verification. The owner's physical Android app was not available for a post-change retest.
 
 If rollback is necessary, set only `enforce_subscription` back to false in `public.rs_billing_config` for the production singleton.
+
+### Administrator free access · 2026-11-29
+
+Published the Free access panel at EarnKeep Administration. An administrator can check, grant or revoke access by confirmed account email. Grants support permanent access and a last day of access in UTC. A grant provides Basic editing access without creating a Stripe subscription. An existing Stripe subscription follows its existing billing terms. New Checkout is blocked for accounts with active free access.
+
+Production release source `b973ba0c92c9a7b35accba476013cb12db936914`, site commit `e24df6589b005e5a256c4309a8b64e02284b8923`, commercial function v10 with JWT verification, database migration `earnkeep_administrator_free_access`. Verification passed: 46 production entitlement and billing assertions, 16 browser client assertions, a mobile viewport test of the administrator form, an isolated commercial route test, and all 72 hosted asset hashes. A rolled-back production test exercised permanent access, dated access, and revocation under actual database permissions. Readback confirmed zero persisted grants, live Checkout enabled and subscription enforcement enabled. No Stripe objects were changed. No signed-in physical device test was performed.
