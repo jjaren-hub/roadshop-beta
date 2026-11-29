@@ -673,3 +673,15 @@ Owner assistance required: send the native block request in the existing Stripe 
 Files modified: `SECTION_7_QA_PROGRESS.md`, `.github/release/PRODUCTION_RELEASE.md`, `.github/release/build-billing.mjs`, `.github/release/verify-production-billing.mjs`, `terms.html`, and `privacy.html`. Environment: QA branch and local fixtures only. No deployment, Stripe setting change, purchase, email, or transaction. Initial packaging required a clean committed checkout. The isolated local commit `c16685f97fbe472fd85efc09d1cb3da4283ca3ac` passed after that correction. No production defect was found by these checks.
 
 Parent SHA `c115b0260ddba93668d85e19c6491f76417b954d`.
+
+
+### Final launch readiness recheck · 2026-11-29 06:50:41 CST
+
+- **Stripe country block — EXTERNAL DEPENDENCY.** Read the [November 29, 06:44 AM CST support follow-up](https://mail.google.com/mail/u/?authuser=earnkeepsuport%40gmail.com#all/1a227557a1992759) in the EarnKeep inbox. The attached chat transcript records the owner's request to limit sales to Stripe Managed Payments tax-covered countries. Stripe escalated it for email follow-up. Activation and trial/renewal coverage are still unconfirmed.
+- **Stripe account verification — EXTERNAL DEPENDENCY.** Read-only live Account API still reports charges and payouts enabled and `individual.verification.document_live_capture` both currently and past due. Written case resolution remains outstanding.
+- **Tax-covered QA release — COMPLETE for CI.** GitHub Actions package run [46260216227](https://github.com/jjaren-hub/roadshop-beta/actions/runs/46260216227) and native isolated billing run [46260216193](https://github.com/jjaren-hub/roadshop-beta/actions/runs/46260216193) succeeded for `93d5bbc9e842442b1b94a492b9b488b439a22384`. That revision remains a QA candidate.
+- **Commercial cutover — AWAITING FINAL APPROVAL.** Production SQL reconfirmed Checkout and global enforcement false. Remaining work includes coverage tests after Stripe enables the block, refreshed Terms and Privacy review, notices and business determinations, live Stripe key and signed webhook configuration, Customer Portal controls, and signed-in production and email delivery smoke. Preserve previous device and Sandbox evidence.
+
+Environment: provider and production read-only, QA documentation. Files modified: `SECTION_7_QA_PROGRESS.md`. Tests: read-only live account and both production control checks, business inbox transcript, two successful CI run states. No deployment or changes to Stripe, accounts, or billing. No new defect reproduced. Exact next action: review the escalated Stripe responses and confirm coverage on no-charge trial enrollment and renewals after payment or address changes. Owner actions after responses: regional document approval, business licensing determinations, production signed-in smoke as needed, and separate authorization for paid activation.
+
+Parent SHA `93d5bbc9e842442b1b94a492b9b488b439a22384`.
