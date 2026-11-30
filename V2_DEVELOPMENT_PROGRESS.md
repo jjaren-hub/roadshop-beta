@@ -11,3 +11,5 @@ PR 22 merged as c7c0647. All 80 published assets matched and the hosted beta qua
 PR 23 merged as 306bbddb8e54f7ddef13f227d16891ea8436354d and deployed. The beta administrator verified $4.99 reconciled revenue. The four isolated checkout campaign codes were deactivated. Resume with the Canadian billing decision in V2_OWNER_ACTIONS.md.
 
 Owner approved Canada alongside the United States. Updated geographic acceptance criteria in the readiness report and owner actions. No runtime or Stripe settings were changed.
+
+Owner expanded the launch markets to the full Stripe Managed Payments indirect-tax coverage list applicable to EarnKeep. Updated the release criteria and retained prior test history.
