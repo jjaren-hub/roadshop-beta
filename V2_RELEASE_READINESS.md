@@ -1,17 +1,18 @@
-# EarnKeep V2 Release Readiness
+# EarnKeep V2 beta release readiness
 
-In development. Beta deployment and provider tests pending. Do not promote to production.
+## Decision
 
-## Beta acceptance
+All three features are deployed to beta. Hold production promotion pending a conclusive non-US billing decline and a separate production release review. The Drive tests used the support Google account and fictional books. All Stripe transactions used Sandbox.
 
-| Feature | Evidence | Open gate |
+| Feature | Verified evidence | Qualification |
 | --- | --- | --- |
-| Google Drive | Web OAuth client, drive.file, in-memory access, verified upload/readback, file list, restore and disconnect implemented. Core and browser fixture tests passed. | Actual consent, upload, download, second-device restoration and revocation using a Google test account. |
-| Ledger | Original finance calculation and CSV handling, 50-row pages, combined predicates, 100,000-row core fixture and browser filtered export. | Physical Android verification remains optional device evidence. |
-| Campaigns | Admin-checked RPCs, QR, visit analytics, verified registrations, race-tested capacity, server-assigned extended trial and Sandbox coupon session confirmed. | Complete a campaign subscription, settle a positive invoice and verify conversion through the live Sandbox webhook. Verify the US-only blocking rule in Sandbox. |
+| Drive backup and restore | Real Google consent for drive.file, two independent file uploads with whole-file readback and checksum verification, file list, confirmed restore of an older version and disconnect | Restored in the same browser and checked from a separately reloaded ledger tab. A second physical phone was not used. |
+| Advanced ledger | 100,000-row fixture, signed reversals, date boundaries, classifications, totals, filtered and complete CSV, pagination and browser regression | Totals include each complete transaction that matches, including all split lines. Filtering preserves records. |
+| Campaigns | Admin-only dashboard and RPCs, editable campaigns, QR/link/code, two simultaneous registrations for one slot, eligible extended trial, server-selected coupon, Managed Payments and real webhook attribution | Visits are approximate. Revenue reconciliation excludes tax and uses retained Sandbox payments before provider fees. It returns unavailable for ambiguous adjustments, partial payment or oversized reconciliations. |
+| Billing isolation | Hosted Checkout showed 14 days free and $4.99 monthly. The isolated clock subscription went from trialing to active. The first positive invoice collected $5.41 in Sandbox, including $0.42 tax. A separate provider read confirmed a coupon on a Sandbox Managed Payments Checkout Session. | Canadian billing rejection is unverified. No production service was targeted. |
 
-Existing subscriber schedules and webhook implementation were not modified. All deployment targets were beta. No paid service or plan was purchased. No new fixed recurring cost was introduced. Drive files consume customer Drive storage. Existing infrastructure quotas and usage pricing still apply.
+The V1/V2 test matrix passed 15 local suites, including 193 subscription/recovery browser assertions and 19 dedicated V2 core assertions. The published beta quality gate passed on c7c0647, with all 80 asset hashes matched. See V2_QA_RESULTS.md for release evidence and qualifications.
 
-Production recommendation: hold. Separately validate Google audience/origin on a dedicated production web client, confirm US billing enforcement, rerun provider acceptance and reconcile trial and revenue evidence. Review the production schema and commercial function independently; beta source hard-pins sandbox IDs and credentials and must not be copied verbatim into production. Preserve release approval as a separate owner decision. Rollback procedure is in V2_DATABASE_MIGRATIONS.md.
+No fixed recurring costs were added. Backups use the customer's Google storage. Admin-initiated invoice reconciliation uses existing Stripe and Supabase services. Larger usage may consume existing quotas.
 
-PR 21 is deployed to GitHub Pages from beta main 56a9ec5. Provider-side Managed Payments and app-created coupon selection were independently verified. The real Stripe hosted page showed 14 days free, then $4.99 monthly and $0.00 due today for the extended-trial fixture. The deployed Google popup returned an explicit unregistered-origin error; Drive is blocked at consent.
+Production requires owner approval. Review the production schema and billing implementation independently, confirm country enforcement and Google publication, preserve existing subscriptions, and repeat acceptance using the intended production OAuth configuration. The beta commercial code hard-pins Sandbox. Beta migration and rollback instructions are in V2_DATABASE_MIGRATIONS.md.

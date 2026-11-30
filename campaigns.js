@@ -34,7 +34,11 @@ const CampaignManager=(()=>{
      metric(row,'Visits (session-counted, rate limited)',c.visits);metric(row,'Verified registrations / redemptions',c.used);
      metric(row,'Remaining',c.capacity-c.used);metric(row,'Trial activations',c.trials);metric(row,'Paid conversions',c.paid);
      metric(row,'Paid / verified registrations',c.used?(100*c.paid/c.used).toFixed(1)+'%':'—');
-     metric(row,'Revenue','Unavailable from settled amount records');metric(row,'Promotional trial',c.trial_days+' days');
+     const revenue=el(row,'p','Subscription revenue has not been reconciled.');
+     btn(row,'Reconcile subscription revenue',async()=>{
+       const result=await RoadCommercial.call('campaignRevenue',{campaign:c.id});
+       revenue.textContent=Number.isSafeInteger(result.cents)?'Verified subscription revenue (excluding tax, before fees): '+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(result.cents/100):'Revenue unavailable: incomplete settlement or adjustment evidence.';
+     });metric(row,'Promotional trial',c.trial_days+' days');
      if(c.stripe_coupon)metric(row,'Stripe coupon',c.stripe_coupon);metric(row,'Code',c.code);el(row,'p',url.href);btn(row,'Copy link',()=>navigator.clipboard.writeText(url.href));btn(row,'Copy code',()=>navigator.clipboard.writeText(c.code));
      const canvas=qr(url.href);row.append(canvas);btn(row,'Download QR code',()=>{const a=document.createElement('a');a.href=canvas.toDataURL();a.download=c.code+'.png';a.click()});
      btn(row,'Edit campaign',()=>{

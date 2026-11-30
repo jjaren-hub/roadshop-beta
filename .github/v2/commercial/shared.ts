@@ -62,6 +62,42 @@ async function retainedPayment(invoice:any,customer:string){
   return retained>=invoice.amount_paid;
 }
 
+// Reconcile paid invoices on demand. Never estimate revenue from list price or entitlement dates.
+export async function campaignRevenue(actor:string,campaign:string){
+  const payers=await rpc('v2_campaign_payers',{p_actor:actor,p_campaign:campaign});
+  const unknown={cents:null};
+  if(!Array.isArray(payers)||payers.length>20)return unknown;
+  const plan=await first('rs_plans?code=eq.basic&select=stripe_price');
+  if(!plan?.stripe_price)return unknown;
+  let cents=0,checked=0;const verified=new Set<string>();
+  for(const payer of payers){
+    if(!payer.customer_id)return unknown;
+    const params=new URLSearchParams({customer:payer.customer_id,status:'paid',limit:'100',
+      'created[gte]':String(Math.floor(Date.parse(payer.redeemed_at)/1000))});
+    const invoices=await stripe('invoices?'+params);
+    if(invoices.has_more||!Array.isArray(invoices.data))return unknown;
+    for(const inv of invoices.data){
+      if(inv.amount_paid===0&&inv.total===0)continue;
+      const sid=inv.parent?.subscription_details?.subscription;
+      if(++checked>100||inv.livemode!==false||inv.customer!==payer.customer_id||
+        inv.currency!=='usd'||inv.status!=='paid'||!sid||inv.total!==inv.amount_paid||
+        inv.pre_payment_credit_notes_amount!==0||inv.post_payment_credit_notes_amount!==0||
+        !Number.isSafeInteger(inv.total_excluding_tax)||inv.total_excluding_tax<0||
+        inv.lines?.has_more||!inv.lines?.data?.length||
+        !inv.lines.data.every((l:any)=>l.pricing?.price_details?.price===plan.stripe_price))return unknown;
+      if(!verified.has(sid)){
+        const sub=await stripe('subscriptions/'+encodeURIComponent(sid));
+        requireManaged(sub,false);
+        if(sub.customer!==payer.customer_id||sub.metadata?.roadshop_user!==payer.user_id)return unknown;
+        verified.add(sid);
+      }
+      if(!await retainedPayment(inv,payer.customer_id))return unknown;
+      cents+=inv.total_excluding_tax;
+    }
+  }
+  return {cents};
+}
+
 async function settledThrough(customer:string,subscription:any,item:any,effectiveTime:number){
   const params=new URLSearchParams({customer,subscription:subscription.id,status:'paid',limit:'100'});
   let cutoff=0;

@@ -1,9 +1,9 @@
-# EarnKeep V2 Owner Actions
+# EarnKeep V2 owner actions
 
-Google Web OAuth JSON confirmed. Export lists no origins or redirect URIs. Google Cloud console configuration and actual account consent require verification.
+The beta Google origin was added and tested successfully. The owner explicitly approved Google's unverified-app warning for the beta Web client and support test account. Real Drive connection, upload, readback, listing, restoration and disconnection passed. No new credential is required.
 
-In the Google Cloud project that owns the supplied Web client, verify Google Drive API is enabled. Set the authorized JavaScript origin to https://jjaren-hub.github.io (an origin has no repository path). This Drive integration uses the Google Identity Services token popup. No Drive redirect URI or Supabase secret is required. EarnKeep account sign-in uses its existing separate callback.
+The remaining commercial release gate is a conclusive non-US billing decline. The Canadian Sandbox session remained open, and the test produced no provider decline reason. A later submission was blocked by the runner's network policy. The Sandbox Dashboard displayed a service error. Confirm the configured country control and capture the provider's decision for a Canadian billing address before commercial release. Do not purchase or upgrade Radar without separate approval.
 
-For an External OAuth app in Testing, add the intended Google QA account to the test audience. In beta Backup & Recovery enable sign-in, connect Drive, upload fictional records, list the verified file and restore it on a second browser signed in to the same EarnKeep account. Disconnect and verify revocation. Google Cloud Console was unavailable from the work browser. Check audience, branding and publication status in the console before public rollout. drive.file is Google's non-sensitive per-file scope. No credential file needs to be sent again.
+For a future production review, configure the production Google origin and audience separately. Google displayed its unverified testing warning and no published consent-screen privacy or terms links. Review branding, privacy, terms, publication and the production consent flow before inviting customers.
 
-Confirmed on the published beta with an authenticated test account: Google's popup returned HTTP-style error 401 invalid_client and the message "no registered origin". Google Identity Services loaded successfully. Add https://jjaren-hub.github.io to Authorized JavaScript origins of this exact client, save, and allow the change to propagate. A new credential file is unnecessary.
+Two fictional Drive backups remain in the selected support Google account, at 1,489 bytes and 2,009 bytes. Google Drive authorization was disconnected. The restored fictional fleet remains in this beta browser profile with a single $42.17 expense. Neither Drive file was deleted.
