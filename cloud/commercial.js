@@ -30,7 +30,7 @@ async function canWrite(user){
   return await current()&&(paidAccess(status.subscription)||Date.parse(status.promo?.until_at)>Date.now());
  }catch{return false}
 }
-function trialDays(info){return info?.subscription?.status==='none'&&info.trialEligible===true&&info.trialDays===7?7:0}
+function trialDays(info){return info?.subscription?.status==='none'&&info.trialEligible===true&&Number.isInteger(info.trialDays)&&info.trialDays>=7&&info.trialDays<=30?info.trialDays:0}
 const basic=plan=>plan?.code==='basic'&&plan.interval==='month'&&plan.amount_cents===499;
 const canReactivate=s=>s?.hasCustomer===true&&s.cancelAtPeriodEnd===true&&['active','trialing'].includes(s.status)&&paidAccess(s);
 const canCheckout=s=>!paidAccess(s)&&['none','canceled','expired','trial_expired','incomplete_expired'].includes(s?.status);

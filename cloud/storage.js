@@ -43,8 +43,29 @@ const LocalBooks=(()=>{
  async function create(owner,name){await requireWrite(owner);const w={id:crypto.randomUUID(),owner_id:owner,name,createdAt:new Date().toISOString(),revision:0,books:{}};return transact('readwrite',(o,done)=>{o.add(w);done(w)})}
  async function write(owner,id,revision,books){await requireWrite(owner);return transact('readwrite',(o,done,fail)=>{const q=o.get([owner,id]);q.onsuccess=()=>{const w=q.result;if(!w||w.revision!==revision)return fail(Error('Business changed in another tab. Reopen it before saving.'));const next={...w,books,revision:revision+1};o.put(next);done(next)}})}
  async function restore(owner,workspaces){await requireWrite(owner);if(!Array.isArray(workspaces)||!workspaces.length||workspaces.length>1000)throw Error('Invalid or empty backup.');const seen=new Set();const records=workspaces.map(w=>{if(!w||typeof w.id!=='string'||!w.id||w.id.length>100||seen.has(w.id)||typeof w.name!=='string'||!w.name.trim()||w.name.length>200)throw Error('Invalid business in backup.');seen.add(w.id);BookStore.checkBooks(w.books);return {id:w.id,owner_id:owner,name:w.name,createdAt:typeof w.createdAt==='string'?w.createdAt:new Date().toISOString(),revision:0,books:w.books}});return transact('readwrite',(o,done,fail)=>{const q=o.index('owner').getAll(owner);q.onsuccess=()=>{try{const existing=q.result,known=new Set(existing.map(w=>w.id)),txIds=new Set();for(const w of existing)for(const r of w.books['roadshop-ledger-v1']||[])txIds.add(r.id);let added=0;for(const w of records){if(known.has(w.id))continue;for(const r of w.books['roadshop-ledger-v1']||[]){if(txIds.has(r.id))throw Error('A transaction ID already exists in another business. No businesses were restored.');txIds.add(r.id)}o.add(w);added++}done(added)}catch(e){fail(e)}}})}
+ async function replaceMatching(owner,incoming,expected){
+  await requireWrite(owner);
+  if(DeviceSession.current?.id!==owner)throw Error('Sign in to the original account before restoring.');
+  if(!incoming.length||incoming.some(w=>w.owner_id!==owner))throw Error('Restore account mismatch.');
+  const updates=new Map(incoming.map(w=>[w.id,w]));
+  if(updates.size!==incoming.length)throw Error('Duplicate business ID.');
+  for(const w of incoming)BookStore.checkBooks(w.books);
+  return transact('readwrite',(store,done,fail)=>{
+   const request=store.index('owner').getAll(owner);
+   request.onsuccess=()=>{try{
+    const actual=request.result,prior=new Map(expected.map(w=>[w.id,w.revision]));
+    if(actual.length!==prior.size||actual.some(w=>w.revision!==prior.get(w.id)))throw Error('Books changed after backup. Verify a new recovery copy.');
+    const kept=actual.filter(w=>!updates.has(w.id)),transactions=new Set();
+    for(const w of [...kept,...incoming])for(const row of w.books['roadshop-ledger-v1']||[]){
+      if(transactions.has(row.id))throw Error('Duplicate transaction across businesses.');transactions.add(row.id);
+    }
+    for(const w of incoming)store.put({id:w.id,owner_id:owner,name:w.name,books:w.books,createdAt:w.createdAt||new Date().toISOString(),revision:(prior.get(w.id)??-1)+1});
+    done(incoming.length);
+   }catch(error){fail(error)}};
+  });
+ }
  async function erase(owner,expected){await requireWrite(owner);return transact('readwrite',(o,done,fail)=>{const q=o.index('owner').getAll(owner);q.onsuccess=()=>{const rows=q.result,versions=new Map(expected.map(w=>[w.id,w.revision]));if(rows.length!==versions.size||rows.some(w=>versions.get(w.id)!==w.revision))return fail(Error('Records changed since backup. Verify a fresh backup first.'));for(const w of rows)o.delete([owner,w.id]);done(rows.length)}})}
- return {list,read,create,write,restore,erase,archive,canWrite,requireWrite};
+ return {list,read,create,write,restore,replaceMatching,erase,archive,canWrite,requireWrite};
 })();
 
 // Keep existing book keys and module APIs for compatibility.

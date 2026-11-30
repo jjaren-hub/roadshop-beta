@@ -72,14 +72,22 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'light');assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(244, 246, 242)');await page.evaluate(()=>RoadTheme.set('dark'));assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(16, 22, 23)');assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].job,job);assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].complete,true);
  const shortcut=await page.locator('#content .dashboard-nav a[data-tool=finance]').first().evaluate(a=>({height:a.getBoundingClientRect().height,bg:getComputedStyle(a).backgroundColor,fg:getComputedStyle(a).color}));assert(shortcut.height>=38&&shortcut.height<=48);assert.equal(shortcut.bg,'rgb(192, 233, 120)');assert.equal(shortcut.fg,'rgb(21, 32, 12)');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.equal((await page.getByRole('link',{name:'Trucking tools',exact:true}).count())>0,job==='truck');assert.equal((await page.getByRole('link',{name:'Mechanic tools',exact:true}).count())>0,job==='mechanic');
+ async function businessSettings(){
+   const fallback=page.getByRole('button',{name:'Business settings',exact:true});if(await fallback.isVisible()){await fallback.click();return}
+   const menu=page.locator('.ek-side-toggle');await page.locator('#ek-side-panel').waitFor({state:'attached'});
+   if(await menu.isVisible() && await menu.getAttribute('aria-expanded')==='false')await menu.click();
+   const link=page.getByRole('link',{name:'Current business settings',exact:true});
+   if(!await link.isVisible())await page.getByRole('button',{name:'Business',exact:true}).click();
+   await link.click();
+ }
  // Opening settings must not hijack a later plain Dashboard link.
- await page.getByRole('button',{name:'Business settings',exact:true}).click();
+ await businessSettings();
  await page.getByRole('heading',{name:'Business profile',exact:true}).waitFor();
- assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].step,1);
+ assert.equal(await page.evaluate(()=>state.step),1);
  await page.getByRole('link',{name:'Open ledger',exact:true}).click();
  await page.getByRole('link',{name:'Dashboard',exact:true}).click();
  await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();
- await page.getByRole('button',{name:'Business settings',exact:true}).click();
+ await businessSettings();
  await page.getByRole('heading',{name:'Business profile',exact:true}).waitFor();
  await page.getByRole('button',{name:'Return to dashboard',exact:true}).click();
  await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();
@@ -90,7 +98,9 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await page.getByRole('heading',{name:'Profit & loss',exact:true}).waitFor();
    const tabs=page.getByRole('navigation',{name:'Business navigation'});
    assert.equal(await tabs.locator('button, a').count(),2);
-   await page.getByRole('button',{name:'Settings & backup',exact:true}).click();await page.getByRole('heading',{name:'Settings & backup',exact:true}).waitFor();await tabs.getByRole('button',{name:'Ledger',exact:true}).click();
+   const menu=page.locator('.ek-side-toggle');if(await menu.isVisible())await menu.click();
+   const settingsLink=page.getByRole('link',{name:'App settings',exact:true});if(!await settingsLink.isVisible())await page.getByRole('button',{name:'Settings',exact:true}).click();
+   await settingsLink.click();await page.getByRole('heading',{name:'Settings & backup',exact:true}).waitFor();await tabs.getByRole('button',{name:'Ledger',exact:true}).click();
    await tabs.getByRole('link',{name:'Quotes',exact:true}).click();await page.getByRole('heading',{name:'Mechanic quotes',exact:true}).waitFor();assert.equal(await tabs.getByRole('link',{name:'Quotes',exact:true}).getAttribute('aria-current'),'page');
    for(const route of ['workspace.html','mechanic.html','finance.html','reports.html','insights.html','tax-planning.html']){
      await page.goto(root+route);await tabs.waitFor();assert.equal(await tabs.locator('a').count(),2);assert.equal(await tabs.getByRole('link',{name:'Ledger',exact:true}).getAttribute('href'),'ledger.html?ledger');assert.equal(await tabs.getByRole('link',{name:'Quotes',exact:true}).getAttribute('href'),'quotes.html');
@@ -485,7 +495,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    assert.equal((await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.category==='Offline tools').length,1);
  }
  if(sub==='Mobile mechanic'){
-   await page.goto(root+'workspace.html');await button('Business settings').click();
+   await page.goto(root+'workspace.html');await businessSettings();
    const logo64=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=240;c.height=60;const x=c.getContext('2d');x.fillStyle='#126432';x.fillRect(0,0,240,60);return c.toDataURL('image/png')});
    await page.locator('input[type=file][accept="image/png,image/jpeg"]').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:Buffer.from(logo64.split(',')[1],'base64')});
    await page.locator('img.business-profile-logo').waitFor();assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].profile.logo,logo64);
@@ -514,10 +524,10 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    assert.equal((await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.job).length,jobRows.length);
    await page.goto(root+'backup.html');await page.getByText('Create a complete backup',{exact:true}).waitFor();const logoBackup=await page.evaluate(async owner=>EarnKeepBackup.encode(await EarnKeepBackup.snapshot(owner)),uid);
    const backedLogo=await page.evaluate(async ({owner,backup})=>(await EarnKeepBackup.decode(backup,owner)).payload.workspaces[0].books['roadshop-profile-v2'].profile.logo,{owner:uid,backup:logoBackup});assert.equal(backedLogo,logo64);
-   await page.goto(root+'workspace.html');await button('Business settings').click();const jpeg=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=60;c.height=240;return c.toDataURL('image/jpeg')});await page.locator('input[type=file][accept="image/png,image/jpeg"]').setInputFiles({name:'logo.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg.split(',')[1],'base64')});await page.waitForFunction(src=>document.querySelector('img.business-profile-logo')?.src===src,jpeg);assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].profile.logo,jpeg);
+   await page.goto(root+'workspace.html');await businessSettings();const jpeg=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=60;c.height=240;return c.toDataURL('image/jpeg')});await page.locator('input[type=file][accept="image/png,image/jpeg"]').setInputFiles({name:'logo.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg.split(',')[1],'base64')});await page.waitForFunction(src=>document.querySelector('img.business-profile-logo')?.src===src,jpeg);assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].profile.logo,jpeg);
    const originalWorkspace=(await localSpaces())[0];const quickId=originalWorkspace.books['roadshop-quotes-v1'][0].id;
    await page.goto(root+'quotes.html?quote='+quickId);const portrait=page.locator('.customer-document .document-logo');await portrait.waitFor();assert.equal(await portrait.getAttribute('src'),jpeg);await portrait.evaluate(img=>img.decode());assert(await portrait.evaluate(img=>Math.abs(img.getBoundingClientRect().width/img.getBoundingClientRect().height-.25)<.02));
-   await page.goto(root+'workspace.html');await button('Business settings').click();await page.locator('input[type=file][accept="image/png,image/jpeg"]').setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('not a real PNG')});await page.getByText('Choose a valid PNG or JPEG, at most 4096 pixels on either side.',{exact:true}).waitFor();assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].profile.logo,jpeg);
+   await page.goto(root+'workspace.html');await businessSettings();await page.locator('input[type=file][accept="image/png,image/jpeg"]').setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('not a real PNG')});await page.getByText('Choose a valid PNG or JPEG, at most 4096 pixels on either side.',{exact:true}).waitFor();assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].profile.logo,jpeg);
    await button('Remove logo').click();await page.waitForFunction(()=>!document.querySelector('img.business-profile-logo'));assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].profile.logo,undefined);
    await page.goto(root+'quotes.html?quote='+quickId);await page.locator('.customer-document').waitFor();assert.equal(await page.locator('.customer-document .document-logo').count(),0);
    // Restore the backed-up branding into a separate, fictional workspace with its own quote and no duplicate ledger records.

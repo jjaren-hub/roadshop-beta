@@ -1,0 +1,8 @@
+# EarnKeep V2 Changelog
+
+V2 development baseline established on 2026-11-30.
+
+- Optional customer-authorized Drive storage, checksum readback, backup size and timestamp, compatible-file selection and same-account recovery. Verified local recovery is required before matching books can be replaced.
+- Universal finance ledger now supports date presets, signed amount bounds, category, classification, transaction search, four sort fields, whole-transaction filtered totals, filtered and complete CSV, and 50-row pages.
+- Beta administration supports campaign creation, editing and activation, campaign registration links, locally generated downloadable QR codes, finite redemptions, eligible 7–30 day promotional trials or an existing Sandbox coupon with the standard trial, registration and settled-conversion metrics.
+- Updated stale test selectors for the existing support email and sidebar. Fixed dashboard return after visiting business settings and preserved the read-only check before restore file inspection.
