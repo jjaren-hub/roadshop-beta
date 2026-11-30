@@ -22,3 +22,5 @@ Local result: 15 suites passed and 0 failed on the release candidate. All 80 pub
 Final hosted quality gate 46522167018 passed against the PR 23 deployment.
 
 Geographic scope amendment: Canadian checkout is now expected to succeed. The historical Canadian attempt established neither success nor decline. The previous Canadian-decline criterion is retired. US checkout evidence remains valid.
+
+The latest approved market scope is the full applicable Stripe Managed Payments tax-coverage list. Only the US checkout has a confirmed completion. Representative covered international checkout and exclusion of an uncovered destination remain unverified.
