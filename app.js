@@ -36,7 +36,13 @@ if(workspaceTrade){
     select.disabled=true;
   }
 }
-function options(){const cat=$('category');cat.replaceChildren();for(const s of categories[$('trade').value][$('type').value])cat.add(new Option(s,s))}
+function customCategoryVisibility(focus=false){
+  const field=$('custom-category'),show=$('category').value===''&&!$('category').disabled;
+  $('custom-category-label').hidden=!show;field.disabled=!show;field.required=show;
+  if(focus&&show)field.focus();
+}
+function options(){const cat=$('category');cat.replaceChildren();for(const s of entryCategoryOptions($('trade').value,$('type').value,rows))cat.add(new Option(s,s));cat.add(new Option('+ Add custom category',''));$('custom-category').value='';customCategoryVisibility();}
+$('category').onchange=()=>customCategoryVisibility(true);
 function edit(r){
   if(!healthy)return notifyUser('Local records could not be read. Export a backup first.');
   if(phone&&!phone.canWrite()&&!r){page(true);return}
@@ -50,6 +56,7 @@ function edit(r){
   $('amount').value=r?(r.cents/100).toFixed(2):'';const today=localDate();$('date').value=r?.date??(today.startsWith($('month').value)?today:$('month').value+'-01');$('ref').value=r?.ref??'';$('note').value=r?.note??'';
   const locked=mode!=='simple'||!!(phone&&!phone.canWrite());
   for(const k of ['trade','type','category','amount','date','ref','note'])$(k).disabled=locked||(k==='trade'&&!!workspaceTrade);
+  customCategoryVisibility();
   const quotePayment=!!r&&r.id.startsWith('payment-');
   $('saveEntry').hidden=locked;$('remove').hidden=!r||!!(phone&&!phone.canWrite())||(!quotePayment&&!Finance.canDeleteMistake(r,businessProfile,rows));
   $('remove').textContent=quotePayment?'Delete mistaken payment':r&&Finance.canDeleteMistake(r,businessProfile,rows)&&Finance.deletionIds(r,businessProfile,rows).length===2?'Delete correction pair':'Delete entry';
@@ -60,7 +67,7 @@ function edit(r){
 function ask(title,detail,fn){$('question').textContent=title;$('detail').textContent=detail;pending=fn;$('confirm').showModal()}
 function receiveBackup(raw){try{const obj=JSON.parse(raw);if(obj.format!=='roadshop-v1')throw Error();const incoming=validate(obj.entries),known=new Set(rows.map(r=>r.id)),fresh=incoming.filter(r=>!known.has(r.id));if(!fresh.length)return notifyUser('No new entries in this backup.');ask('Import '+fresh.length+' entries?',(incoming.length-fresh.length)+' matching entries will keep their current version.',async()=>{if(await save([...rows,...fresh]))notifyUser('Backup imported.')})}catch{notifyUser('Invalid backup. Your current records are safe.')}}
 window.receiveBackup=receiveBackup;
-$('form').onsubmit=async e=>{e.preventDefault();if(savingEntry||$('saveEntry').hidden)return;savingEntry=true;$('saveEntry').disabled=true;$('remove').disabled=true;try{const cents=parseAmount($('amount').value);if(!cents)return alert('Enter a positive amount with up to two decimal places.');const r={id:editing??crypto.randomUUID(),cents};for(const k of ['trade','type','category','date','ref','note'])r[k]=$(k).value.trim();if(!Finance.day(r.date)||r.date>localDate())return alert('Enter actual transaction date.');const old=editing?rows.find(x=>x.id===editing):null;if(editing&&(!old||Finance.entryMode(old,businessProfile,rows)!=='simple'))return notifyUser('This entry must be corrected in its original module.');let next=r;try{if(old)next=Finance.editSimple(old,r,businessProfile,rows)}catch(e){return alert(e.message)}if(Finance.duplicate(next,ledgerRows().filter(x=>x.id!==r.id))&&!confirm('Possible duplicate. Confirm this is a separate transaction.'))return;if(await save(editing?rows.map(old=>old.id===editing?next:old):[...rows,next])){$('editor').close();$('month').value=r.date.slice(0,7);if($('scope').value!=='All trades')$('scope').value=r.trade;render()}}finally{savingEntry=false;$('saveEntry').disabled=false;$('remove').disabled=false}};
+$('form').onsubmit=async e=>{e.preventDefault();if(savingEntry||$('saveEntry').hidden)return;savingEntry=true;$('saveEntry').disabled=true;$('remove').disabled=true;try{const cents=parseAmount($('amount').value);if(!cents)return alert('Enter a positive amount with up to two decimal places.');const r={id:editing??crypto.randomUUID(),cents};for(const k of ['trade','type','category','date','ref','note'])r[k]=$(k).value.trim();if(!r.category){r.category=$('custom-category').value.trim();if(!r.category||r.category.length>100){$('custom-category').focus();return alert('Enter a category name of 1–100 characters.');}}if(!Finance.day(r.date)||r.date>localDate())return alert('Enter actual transaction date.');const old=editing?rows.find(x=>x.id===editing):null;if(editing&&(!old||Finance.entryMode(old,businessProfile,rows)!=='simple'))return notifyUser('This entry must be corrected in its original module.');let next=r;try{if(old)next=Finance.editSimple(old,r,businessProfile,rows)}catch(e){return alert(e.message)}if(Finance.duplicate(next,ledgerRows().filter(x=>x.id!==r.id))&&!confirm('Possible duplicate. Confirm this is a separate transaction.'))return;if(await save(editing?rows.map(old=>old.id===editing?next:old):[...rows,next])){$('editor').close();$('month').value=r.date.slice(0,7);if($('scope').value!=='All trades')$('scope').value=r.trade;render()}}finally{savingEntry=false;$('saveEntry').disabled=false;$('remove').disabled=false}};
 $('remove').onclick=()=>{if(savingEntry||!healthy||phone&&!phone.canWrite())return;
   const projected=ledgerRows().find(x=>x.id===editing&&x.id.startsWith('payment-'));
   if(projected){ask('Delete mistaken quote payment?',WorkPayments.correctionMessage,async()=>{if(savingEntry)return;savingEntry=true;$('remove').disabled=true;try{

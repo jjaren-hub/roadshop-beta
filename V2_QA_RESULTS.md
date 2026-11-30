@@ -30,3 +30,5 @@ Quick-backup acceptance: added simulated core assertions for disabled/wrong-acco
 Pre-merge isolated check: 19 source-parse and simulated Drive assertions passed, including disabled/wrong-account rejection without upload, interrupted and corrupted readback rejection, concurrent-tap rejection, password forwarding, verification, and disconnect. Chromium regression and actual provider/device checks for the new shortcut are pending.
 
 Owner reported the ledger working, then identified absent Detention, Layover and TONU filter options. Fixed standard-category availability independent of recorded transactions, preserving custom/imported categories. Added regression assertions. Also corrected the duplicate backup module declaration found in hosted browser run 46532286918. New hosted regression pending; previous failed runs remain recorded.
+
+Owner identified missing custom-category creation in the original ledger entry dropdown. Added an explicit custom option, validation, and saved-category reuse. Added browser and core regression assertions; deployed browser checks pending. Historical records remain unchanged.

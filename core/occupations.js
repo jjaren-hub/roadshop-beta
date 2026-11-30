@@ -8,3 +8,6 @@ for(const trade of ['General contractor','Other business']){
 
 // Keep standard categories selectable alongside custom and imported categories, even with no matching rows.
 function ledgerCategoryOptions(trade,observed=[]){return [...new Set([...Object.values(categories[trade]||{}).flat(),...observed])].sort((a,b)=>a.localeCompare(b));}
+
+// Reuse recorded categories only for this business's selected trade and entry type.
+function entryCategoryOptions(trade,type,rows=[]){return [...new Set([...(categories[trade]?.[type]||[]),...rows.filter(r=>r.trade===trade&&r.type===type).map(r=>r.category).filter(c=>typeof c==='string'&&c.trim())])];}
