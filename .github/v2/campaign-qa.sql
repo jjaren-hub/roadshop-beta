@@ -23,5 +23,12 @@ begin
  if (public.rs_beta_checkout_reserve(second_uid,'basic')->>'trial')::int<>7 then raise exception 'standard trial changed';end if;
  update public.rs_subscriptions set attempt_until=null,trial_used=true where user_id=uid;
  if (public.rs_beta_checkout_reserve(uid,'basic')->>'trial')::int<>0 then raise exception 'repeat trial';end if;
+ update public.rs_subscriptions set subscription_id='sub_v2_rollback_only',status='trialing',trial_end=now()+interval '14 days',managed_verified_revision=null where user_id=uid;
+ if (select trial_at is not null from roadshop_private.v2_redemption where user_id=uid) then raise exception 'unverified trial counted';end if;
+ update public.rs_subscriptions set beta_snapshot_revision=3,managed_verified_revision=3 where user_id=uid;
+ if (select trial_at is null or paid_at is not null from roadshop_private.v2_redemption where user_id=uid) then raise exception 'trial classification';end if;
+ update public.rs_subscriptions set status='active',paid_through=now()+interval '1 month' where user_id=uid;
+ update public.rs_subscriptions set paid_through=paid_through where user_id=uid;
+ if (select count(paid_at) from roadshop_private.v2_redemption where campaign=c)<>1 then raise exception 'paid conversion replay';end if;
 end $qa$;
 rollback;

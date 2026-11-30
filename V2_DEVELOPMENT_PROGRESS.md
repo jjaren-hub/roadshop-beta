@@ -3,3 +3,5 @@
 Branch feature/earnkeep-v2 from beta main a569942. Audit complete. Implementation in progress. Previous Section 7 evidence remains on qa/section-7.
 
 Checkpoint after the three implementations. Remote development baseline d6821c8. The beta database and commercial Edge Function v9 are deployed. Source publication and browser QA are in progress. Google Cloud Console returned Site Unavailable.
+
+Implementation checkpoint b6b1fb5. Validated feature head 652db3f. Beta PR 21 merged as 56a9ec5. GitHub Pages reported a successful deployment and all 80 published asset hashes matched the checkout. Post-deploy authenticated browser smoke verified customer sign-in, backup controls, Google SDK loading, and denial of the admin dashboard to an ordinary user. Google returned 401 invalid_client / no registered origin. The first hosted QA run hit a timing race in the navigation test while the sidebar replaced its fallback. The test now waits for the sidebar to be built before choosing the correct entry point.

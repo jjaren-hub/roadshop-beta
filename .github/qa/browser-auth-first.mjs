@@ -73,8 +73,8 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  const shortcut=await page.locator('#content .dashboard-nav a[data-tool=finance]').first().evaluate(a=>({height:a.getBoundingClientRect().height,bg:getComputedStyle(a).backgroundColor,fg:getComputedStyle(a).color}));assert(shortcut.height>=38&&shortcut.height<=48);assert.equal(shortcut.bg,'rgb(192, 233, 120)');assert.equal(shortcut.fg,'rgb(21, 32, 12)');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.equal((await page.getByRole('link',{name:'Trucking tools',exact:true}).count())>0,job==='truck');assert.equal((await page.getByRole('link',{name:'Mechanic tools',exact:true}).count())>0,job==='mechanic');
  async function businessSettings(){
-   const fallback=page.getByRole('button',{name:'Business settings',exact:true});if(await fallback.isVisible()){await fallback.click();return}
    const menu=page.locator('.ek-side-toggle');await page.locator('#ek-side-panel').waitFor({state:'attached'});
+   if(!await page.locator('#ek-side-panel a[href="workspace.html?settings=1"]').count()){await page.getByRole('button',{name:'Business settings',exact:true}).click();return}
    if(await menu.isVisible() && await menu.getAttribute('aria-expanded')==='false')await menu.click();
    const link=page.getByRole('link',{name:'Current business settings',exact:true});
    if(!await link.isVisible())await page.getByRole('button',{name:'Business',exact:true}).click();
