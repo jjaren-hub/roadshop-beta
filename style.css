@@ -402,3 +402,8 @@ html .ek-quick-backup{min-width:44px;min-height:44px;padding:4px;font-size:20px;
 .ek-quick-backup svg{display:block;margin:auto;flex-shrink:0}
 .ek-side-top:has(.ek-side-backups:not([hidden])){gap:4px;padding:8px}
 @media(min-width:900px){.ek-side-top:has(.ek-side-backups:not([hidden])) .ek-side-brand{font-size:17px;gap:4px}.ek-side-top:has(.ek-side-backups:not([hidden])) .ek-side-brand img{width:26px;height:26px}}
+
+/* Keep the classic ledger actions compact on narrow screens. */
+.ledger-toolbar .actions{gap:8px}
+.ledger-toolbar .actions>button{white-space:nowrap}
+@media(max-width:450px){.ledger-toolbar{gap:6px}.ledger-toolbar .actions{gap:5px}.ledger-toolbar .actions>button{font-size:14px;padding:7px 8px;min-height:44px}.ledger-toolbar h2{margin-block:12px}}
