@@ -161,6 +161,11 @@
     toggle.setAttribute('aria-controls','ek-side-panel');toggle.setAttribute('aria-expanded','false');
     const panel=make('div','ek-side-panel');panel.id='ek-side-panel';panel.setAttribute('role','navigation');panel.setAttribute('aria-label','Main navigation');
     top.append(brand,toggle);side.append(top,panel);
+    const guide=make('a','ek-side-link ek-side-guide','User Guide');
+    guide.href='user-guide.html';guide.target='_blank';guide.rel='noopener noreferrer';
+    guide.setAttribute('aria-label','User Guide (opens in a new tab)');
+    const external=make('span','ek-side-guide-external','↗');external.setAttribute('aria-hidden','true');guide.append(external);
+    panel.append(guide);
     const business=[['Overview','workspace.html?home=1']];
     if(ready){
       business.push(['Money & transactions','finance.html']);

@@ -22,7 +22,7 @@ window.flushWorkspaceDraft=()=> (timer?save():writes).catch(error=>{
 });
 document.addEventListener('click',async event=>{
   const a=event.target.closest('a[href]');
-  if(!a || event.ctrlKey || event.metaKey || event.shiftKey || event.button!==0)return;
+  if(!a || a.target==='_blank' || event.ctrlKey || event.metaKey || event.shiftKey || event.button!==0)return;
   event.preventDefault();
   try{await window.flushWorkspaceDraft();location.assign(a.href);}catch(error){feedback.textContent=error.message;}
 });
