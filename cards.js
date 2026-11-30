@@ -115,7 +115,7 @@
     group.append(make('p','ek-side-label',name));
     for(const [label,href] of items){
       const a=make('a','ek-side-link',label);a.href=href;
-      const target=new URL(a.href);if(target.pathname.split('/').pop().replace(/\.html$/,'')===route && (route!=='ledger' || target.searchParams.get('settings')===new URLSearchParams(location.search).get('settings')))a.setAttribute('aria-current','page');
+      const target=new URL(a.href);if(target.pathname.split('/').pop().replace(/\.html$/,'')===route && (!['ledger','workspace'].includes(route) || target.searchParams.get('settings')===new URLSearchParams(location.search).get('settings')))a.setAttribute('aria-current','page');
       group.append(a);
     }
     parent.append(group);
@@ -149,7 +149,10 @@
       if(flags?.offline!==false)business.push(['Offline entry','offline.html']);
     }
     addGroup(panel,'Business',business);
-    addGroup(panel,'Account',[['My account / businesses','account.html?switch=1'],['Subscription & billing','billing.html'],['App settings','ledger.html?ledger&settings=1'],['Backups & recovery','backup.html'],['Customer support','support.html']]);
+    addGroup(panel,'Account',[['My account / businesses','account.html?switch=1'],['Subscription & billing','billing.html'],['Backups & recovery','backup.html'],['Customer support','support.html']]);
+    const canEditBusiness=ready&&!BookStore.readOnly;
+    addGroup(panel,'Settings',[...(canEditBusiness?[['Current business settings','workspace.html?settings=1']]:[]),['App settings','ledger.html?ledger&settings=1']]);
+    document.body.classList.toggle('ek-business-settings-in-sidebar',canEditBusiness);
     addGroup(panel,'Legal',[['Privacy Policy','privacy.html'],['Terms of Service','terms.html']]);
     const close=()=>{side.classList.remove('ek-side-open');toggle.setAttribute('aria-expanded','false');toggle.textContent='☰ Menu';};
     toggle.addEventListener('click',()=>{const open=side.classList.toggle('ek-side-open');toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'✕ Close':'☰ Menu';});
