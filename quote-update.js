@@ -1,6 +1,6 @@
 // Keep the current release running until a safe refresh or cold launch.
 (()=> {
-  const build='20261130-sidebar-business-settings';
+  const build='20261130-sidebar-collapsible';
   const buildNode=document.getElementById('app-build'), status=document.getElementById('app-update-status'), refresh=document.getElementById('app-refresh');
   const say=message=>{if(status)status.textContent=message};
   if(buildNode)buildNode.textContent=build;
