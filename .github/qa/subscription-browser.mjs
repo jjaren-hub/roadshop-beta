@@ -133,9 +133,9 @@ try {
   const checkoutCalls=()=>calls.filter(x=>x.action==='checkout');
 
   await go('support.html');
-  const support=page.getByRole('link',{name:'EarnKeepsuport@gmail.com',exact:true});
+  const support=page.getByRole('link',{name:'support@earnkeep.app',exact:true});
   await expectText(support,'signed-out support email');
-  check(await support.getAttribute('href'),'mailto:EarnKeepsuport@gmail.com','support mailto');
+  check(await support.getAttribute('href'),'mailto:support@earnkeep.app','support mailto');
   await go('subscribe.html');
   await expectText(text(/before applicable taxes.*seven-day free trial.*renews automatically/),'public billing disclosures');
   await expectText(page.getByRole('link',{name:'Create account',exact:true}),'unregistered subscribe');
@@ -299,7 +299,7 @@ try {
   confirm();await press('Delete entry');
   await awaitDenied(page.locator('#feedback'));
   check(await snapshot(),original,'delete attempt preserved all fictional records');
-  const csv=await downloaded(page,()=>page.getByRole('button',{name:/Export.*CSV/}).click());
+  const csv=await downloaded(page,()=>page.getByRole('button',{name:'Export complete ledger CSV',exact:true}).click());
   check(csv.toString().includes('Fictional subscription expense')&&csv.toString().includes('42.17'),true,'actual CSV export contains the fixture');
 
   await go('reports.html');

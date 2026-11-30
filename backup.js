@@ -2,6 +2,11 @@
  const B=EarnKeepBackup,root=document.getElementById('backup-view'),status=document.getElementById('backup-status');let owner,busy=false;
  const el=(p,t,s)=>{const x=document.createElement(t);if(s!==undefined)x.textContent=s;p.append(x);return x},say=s=>status.textContent=s,card=s=>{const p=el(root,'section');p.className='card';el(p,'h2',s);return p},field=(p,l,type)=>{const x=el(el(p,'label',l),'input');x.type=type;if(type==='password')x.autocomplete='new-password';if(type==='file')x.accept='.json,application/json';return x};
  function button(p,s,fn,report=say){const x=el(p,'button',s);x.type='button';x.onclick=async()=>{if(busy)return;busy=true;x.disabled=true;try{await fn()}catch(e){report(e.message||'Operation failed. No success recorded.')}finally{busy=false;x.disabled=false}};return x}
+ async function writable(){const u=await current();await LocalBooks.requireWrite(owner);
+  if(window.RoadCommercial?.enrolled(u)){const status=await RoadCommercial.load();const sub=status.subscription;
+   if(sub?.status!=='none'&&!RoadCommercial.paidAccess(sub)&&!(Date.parse(status.promo?.until_at)>Date.now()))throw Error(RoadCommercial.readOnly)}
+  await current();
+ }
  async function current(){const u=await DeviceSession.user();if(!u||u.id!==owner)throw Error('Account changed. Sign in again.');return u}
  function download(text,name){const u=URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
  async function getFile(input){const f=input.files[0];if(!f||f.size>B.maxBytes)throw Error('Choose a backup JSON file up to 250 MB.');return f.text()}
@@ -12,7 +17,7 @@
  button(save,'Download complete backup',async()=>{await current();if(pass.value!==again.value)throw Error('Passwords do not match.');const p=await B.snapshot(owner),text=await B.encode(p,pass.value);await current();download(text,B.filename(p));pass.value=again.value='';say('Download requested. Select the saved file below to verify it. Last verified date has not changed.');});
  const verify=card('Verify saved external backup');el(verify,'p','Choose the file saved in Downloads, Files, a USB drive or another location outside browser storage. Only a successfully checked file updates the backup date.');const vf=field(verify,'Saved backup file','file'),vp=field(verify,'Password if encrypted','password');button(verify,'Verify backup file',async()=>{await current();const text=await getFile(vf);await B.verify(text,owner,vp.value);await current();vp.value='';say('External file integrity verified. Keep the file safe.');await show()});
  const importer=card('Import additional businesses');el(importer,'p','Add businesses from a complete EarnKeep backup belonging to this account. Existing businesses and transactions are never overwritten. A separate recovery backup is recommended, but not required for this non-destructive import. Account settings and pending offline entries are not imported here.');
- const inf=field(importer,'Backup to import','file'),inp=field(importer,'Backup password if encrypted','password');
+ const inf=field(importer,'Backup to import','file'),inp=field(importer,'Import password if encrypted','password');
  const importStatus=el(importer,'p','');importStatus.setAttribute('role','status');importStatus.setAttribute('aria-live','polite');
  const reportImport=message=>{importStatus.textContent=message;say(message)};
  button(importer,'Inspect and import businesses',async()=>{
@@ -30,13 +35,46 @@
   document.getElementById('backup-status')?.scrollIntoView?.({block:'nearest'});
  },reportImport);
  const restore=card('Restore or move to another device');el(restore,'p','Sign in to the same account on the new browser or domain and select a backup exported from the old origin. Matching business IDs are kept, never overwritten. A legacy workspace export has no checksum and requires extra confirmation.');const rf=field(restore,'Backup to restore','file'),rp=field(restore,'Backup password if encrypted','password');
- button(restore,'Inspect and restore backup',async()=>{await current();await LocalBooks.requireWrite(owner);const result=await B.decode(await getFile(rf),owner,rp.value),p=result.payload;rp.value='';if(result.legacy&&!confirm('Legacy backup has no integrity checksum. Continue after reviewing its origin?'))return;const existing=await LocalBooks.list(owner),known=new Set(existing.map(w=>w.id)),fresh=p.workspaces.filter(w=>!known.has(w.id));const vaultKey='roadshop-offline-v1:'+owner,currentVault=localStorage.getItem(vaultKey);if(p.vault&&currentVault&&p.vault!==currentVault)throw Error('A different pending-entry vault already exists. Merge it or back it up before restoring.');if(p.vault&&!currentVault&&!p.workspaces.length)throw Error('Pending entries need their original workspace backup.');if(!confirm('Restore '+fresh.length+' new businesses, keep '+(p.workspaces.length-fresh.length)+' matching businesses unchanged'+(p.vault&&!currentVault?', and restore the encrypted pending-entry vault':'')+'?'))return;
+ const replace=field(restore,'Replace matching business books from a verified backup','checkbox');
+ async function restoreText(text,password){await writable();const result=await B.decode(text,owner,password),p=result.payload;if(replace.checked){
+    if(result.legacy)throw Error('Replacement requires a backup with an integrity checksum.');
+    const recovery=await B.snapshot(owner),external=B.read(owner,'last');
+    if(!external||external.hash!==await B.contentHash(recovery)){
+     const recoveryText=await B.encode(recovery);download(recoveryText,B.filename(recovery));throw Error('Recovery copy downloaded. Verify that file above, then retry replacement.');
+    }
+    const known=new Set(recovery.workspaces.map(w=>w.id)),matching=p.workspaces.filter(w=>known.has(w.id)).length;
+    const records=p.workspaces.reduce((sum,w)=>sum+(w.books['roadshop-ledger-v1']||[]).length,0);
+    if(!confirm('Replace '+matching+' matching businesses and add '+(p.workspaces.length-matching)+' businesses containing '+records+' ledger entries? Other businesses, device preferences and pending offline entries will be kept.'))return;
+    await writable();await LocalBooks.replaceMatching(owner,p.workspaces,recovery.workspaces);await show();say('Business books restored. Keep the verified recovery copy.');return;
+  }if(result.legacy&&!confirm('Legacy backup has no integrity checksum. Continue after reviewing its origin?'))return;const existing=await LocalBooks.list(owner),known=new Set(existing.map(w=>w.id)),fresh=p.workspaces.filter(w=>!known.has(w.id));const vaultKey='roadshop-offline-v1:'+owner,currentVault=localStorage.getItem(vaultKey);if(p.vault&&currentVault&&p.vault!==currentVault)throw Error('A different pending-entry vault already exists. Merge it or back it up before restoring.');if(p.vault&&!currentVault&&!p.workspaces.length)throw Error('Pending entries need their original workspace backup.');if(!confirm('Restore '+fresh.length+' new businesses, keep '+(p.workspaces.length-fresh.length)+' matching businesses unchanged'+(p.vault&&!currentVault?', and restore the encrypted pending-entry vault':'')+'?'))return;
   await current();if((fresh.length||p.vault&&!currentVault)&&(existing.length||currentVault)){const recovery=await B.snapshot(owner),last=B.read(owner,'last');if(!last||last.hash!==await B.contentHash(recovery))throw Error('Before restoring into this browser, download and verify a current recovery backup. Existing records will not be overwritten.');}
   await LocalBooks.requireWrite(owner);const count=fresh.length?await LocalBooks.restore(owner,p.workspaces):0;
   if(p.vault&&!currentVault){if(localStorage.getItem(vaultKey))throw Error('Pending vault changed. Business records restored; vault was not overwritten.');localStorage.setItem(vaultKey,p.vault);if(localStorage.getItem(vaultKey)!==p.vault)throw Error('Pending vault restore could not be verified. Keep your original backup.');}
   if(!existing.length&&p.preferences?.theme){localStorage.setItem('roadshop-theme',p.preferences.theme);window.RoadTheme?.set(p.preferences.theme)}
   say('Restored '+count+' new businesses. Matching IDs were not changed. Keep the original backup; restoration is not an external backup verification.');await show();
- });
+ }
+ button(restore,'Inspect and restore backup',async()=>{await writable();const password=rp.value;rp.value='';await restoreText(await getFile(rf),password)});
+ const drive=card('Google Drive');
+ const last=B.read(owner,'driveLast');
+ el(drive,'p',last?'Last verified Drive backup: '+new Date(last.at).toLocaleString()+' · '+last.size+' bytes':'No verified Drive backup recorded on this device.');
+ const D=EarnKeepDrive;
+ if(!D.connected(owner)){
+   const connect=button(drive,'Connect Google Drive',async()=>{await D.connect(owner);await current();await show();say('Google Drive connected for this session.')});
+   connect.disabled=true;
+   button(drive,'Enable Google sign-in',async()=>{await D.load();connect.disabled=false;say('Choose Connect Google Drive to select your account.')});
+ }else{
+   button(drive,'Back up to Google Drive',async()=>{await current();if(pass.value!==again.value)throw Error('Passwords do not match.');
+     const password=pass.value,payload=await B.snapshot(owner),text=await B.encode(payload,password);await current();
+     const file=await D.upload(owner,B.filename(payload),text);await current();
+     const saved=await D.read(owner,file.id);if(saved!==text)throw Error('Google Drive readback differed. Retry backup.');
+     await current();await B.verify(saved,owner,password);B.write(owner,'driveLast',{at:Date.now(),size:new Blob([saved]).size});pass.value=again.value='';await show();say('Drive backup uploaded and verified.')});
+   button(drive,'View available backups',async()=>{await current();const files=await D.list(owner);await current();items.replaceChildren();
+     if(!files.length)el(items,'p','No EarnKeep backups for this account.');
+     for(const file of files){const row=el(items,'div');el(row,'p',file.name+' · '+file.size+' bytes · '+new Date(file.createdTime).toLocaleString());
+       button(row,'Preview and restore',async()=>{await current();const password=rp.value;rp.value='';await restoreText(await D.read(owner,file.id),password)})}});
+   button(drive,'Disconnect Google Drive',async()=>{try{await D.disconnect()}finally{await show()}say('Google Drive disconnected.')});
+   const items=el(drive,'div');
+ }
  const auto=card('Optional daily external backups');el(auto,'p','Runs while EarnKeep is open and the selected folder remains writable. Browsers may revoke access or suspend the app. This is not a background service. Automatic files are not password-encrypted; select a private folder. Use manual encrypted backups if preferred.');let cfg=null;try{cfg=await B.config(owner)}catch{}el(auto,'p',cfg?.enabled?'Daily backup folder configured.':'Automatic backups not enabled.');
  if('showDirectoryPicker' in window&&navigator.locks){
   button(auto,'Choose private backup folder',async()=>{if(!confirm('Allow EarnKeep to write unencrypted backup files into the folder you choose? Anyone with file access could read them.'))return;const directory=await window.showDirectoryPicker({mode:'readwrite'});await current();if(await directory.requestPermission({mode:'readwrite'})!=='granted')throw Error('Folder permission denied.');await B.config(owner,{enabled:true,directory});const p=await B.snapshot(owner);await B.writeExternal(owner,directory,p);say('External backup written and read back successfully.');await show()});
@@ -48,5 +86,5 @@
   await current();if(localStorage.getItem('roadshop-offline-v1:'+owner)!==p.vault)throw Error('Pending entries changed. Back up again.');await LocalBooks.erase(owner,p.workspaces);if(localStorage.getItem('roadshop-offline-v1:'+owner)!==p.vault)throw Error('Businesses deleted; pending vault changed in another tab and was kept. Keep your verified recovery file.');localStorage.removeItem('roadshop-offline-v1:'+owner);localStorage.removeItem('roadshop-last-'+owner);localStorage.removeItem('earnkeep-tax-disclaimer:'+owner);sessionStorage.removeItem('roadshop-active-workspace');await B.config(owner,null);B.clearMeta(owner);say('Local account records deleted. External backups and sign-in remain.');await show();
  });
  }
- try{const u=await DeviceSession.user();if(!u)throw Error('Sign in online before opening your backups.');owner=u.id;window.cloudClient?.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||session&&session.user.id!==owner){root.replaceChildren();location.replace('account.html')}});say('');await show();B.attach(owner,document.querySelector('main'));B.auto(owner).then(ok=>{if(ok){say('Daily external backup written and verified.');show().catch(e=>say(e.message))}}).catch(()=>say('Automatic backup not verified. Use a manual backup or renew folder permission.'))}catch(e){say(e.message);const a=el(root,'a','Sign in');a.href='account.html'}
+ try{const u=await DeviceSession.user();if(!u)throw Error('Sign in online before opening your backups.');owner=u.id;window.cloudClient?.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||session&&session.user.id!==owner){EarnKeepDrive.clear();root.replaceChildren();location.replace('account.html')}});say('');await show();B.attach(owner,document.querySelector('main'));B.auto(owner).then(ok=>{if(ok){say('Daily external backup written and verified.');show().catch(e=>say(e.message))}}).catch(()=>say('Automatic backup not verified. Use a manual backup or renew folder permission.'))}catch(e){say(e.message);const a=el(root,'a','Sign in');a.href='account.html'}
 })();

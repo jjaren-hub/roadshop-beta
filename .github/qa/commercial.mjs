@@ -43,7 +43,7 @@ assert(!find('h2','Release notes'));assert(!all().some(n=>n.textContent==='Phase
 for(const heading of ['Help center','Send feedback or support request','Privacy and terms'])assert(find('h2',heading),heading+' missing');
 assert.equal(contact.href,'mailto:support@example.invalid');
 assert.equal(contact.textContent,'support@example.invalid');
-assert(readFileSync('support.html','utf8').includes('href="mailto:EarnKeepsuport@gmail.com"'));
+assert(readFileSync('support.html','utf8').includes('href="mailto:support@earnkeep.app"'));
 assert.equal(find('a','Privacy Policy').href,'privacy.html');assert.equal(find('a','Terms of Service').href,'terms.html');
 assert(all().some(n=>n.value==='deletion'));
 const message=all().find(n=>n.tag==='textarea');message.value='Fictional support request';await find('button','Submit request').onclick();assert.deepEqual(calls[0],{action:'feedback',args:{kind:'bug',message:'Fictional support request',attachment:null}});await find('button','View my support requests').onclick();assert(find('p','No requests yet.'));assert.equal(calls[1].action,'myFeedback');

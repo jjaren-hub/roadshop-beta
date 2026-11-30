@@ -7,6 +7,11 @@
   // Cloudflare Pages serves the production account route without .html; beta keeps its GitHub Pages route.
   const redirect = new URL(location.origin==='https://earnkeep.app'?'account':'account.html',location.href).href;
   const query=new URLSearchParams(location.search);
+  const campaignInput=$('campaign-code'),campaignKey='earnkeep-registration-campaign';
+  const normalized=v=>/^[A-Z0-9_-]{3,32}$/.test((v||'').trim().toUpperCase())?v.trim().toUpperCase():'';
+  const ref=normalized(query.get('campaign'));
+  if(ref&&query.has('signup')){sessionStorage.setItem(campaignKey,ref);if(!sessionStorage.getItem('earnkeep-visit-'+ref)){sessionStorage.setItem('earnkeep-visit-'+ref,'1');api.rpc('v2_campaign_visit',{p_code:ref}).then(()=>{})}}
+  campaignInput.value=sessionStorage.getItem(campaignKey)||'';
   const recoveryCallback=query.get('flow')==='recovery';
   const subscriptionKey='earnkeep-subscribe-intent';
   try{if(query.has('continue')||recoveryCallback||query.has('switch'))sessionStorage.removeItem(subscriptionKey);else if(query.has('subscribe')||query.has('signup'))sessionStorage.setItem(subscriptionKey,'1')}catch{}
@@ -74,6 +79,8 @@
     $('businesses').replaceChildren();$('archived-businesses').replaceChildren();$('archive-section').hidden=true;
     $('start-setup').hidden=true;$('create').hidden=true;$('local-disclosure').hidden=true;
     if (!user){sessionStorage.removeItem(selection);if($('notice').textContent==='Checking your sign-in…')say('');return;}
+    const pending=sessionStorage.getItem(campaignKey);
+    if(pending&&navigator.onLine!==false&&!recoveryCallback){const result=await api.rpc('v2_campaign_claim',{p_code:pending});if(!result.error)sessionStorage.removeItem(campaignKey);if(version!==displayVersion)return;}
     if(!recoveryCallback&&!switchMode&&navigator.onLine!==false&&subscriptionIntent()){openingSubscription=true;try{sessionStorage.removeItem(subscriptionKey)}catch{}location.replace('subscribe.html');return;}
     $('account-title').textContent=recoveryCallback?'Reset your password':'Your account';
     if($('notice').textContent==='Checking your sign-in…')say('');
@@ -123,7 +130,7 @@
     const credentials={email:$('email').value.trim(),password:$('password').value};
     if(e.submitter?.value==='signup'){
       try{sessionStorage.setItem(subscriptionKey,'1')}catch{}
-      const result=check(await auth.signUp({...credentials,options:{emailRedirectTo:redirect}}));
+      const result=check(await auth.signUp({...credentials,options:{emailRedirectTo:redirect,data:{earnkeep_campaign:normalized(campaignInput.value)}}}));
       if(result.session)await display(result.session);
       else say('Check your email for the verification link.'); 
     } else {
@@ -138,13 +145,14 @@
       if(query.has('subscribe')||query.has('signup'))sessionStorage.setItem(subscriptionKey,'1');
       else sessionStorage.removeItem(subscriptionKey);
     }catch{}
+    if(normalized(campaignInput.value))sessionStorage.setItem(campaignKey,normalized(campaignInput.value));
     check(await auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect}}));
   });
   for(const id of ['resend','reset']) $(id).onclick=run(async()=>{
     if(!$('email').reportValidity())return;
     const email=$('email').value.trim();
     check(id==='reset' ? await auth.resetPasswordForEmail(email,{redirectTo:redirect+'?flow=recovery'}) :
-      await auth.resend({type:'signup',email,options:{emailRedirectTo:redirect}}));
+      await auth.resend({type:'signup',email,options:{emailRedirectTo:redirect,data:{earnkeep_campaign:normalized(campaignInput.value)}}}));
     say('Check your email for the requested link.');
   });
   $('change').onsubmit=run(async()=>{

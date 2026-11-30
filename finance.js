@@ -102,10 +102,46 @@ x.audit=F.audit(r,r.id?'edited':'created',r.id?JSON.stringify(Object.fromEntries
 let start=today().slice(0,7)+'-01',end=today(),search='',sort='date-desc',filter='';
 function filters(p,fn){const a=input(p,'From',start,'date'),b=input(p,'Through',end,'date');a.onchange=()=>{start=a.value;fn()};b.onchange=()=>{end=b.value;fn()}}
 const filtered=()=>all().filter(r=>(!start||r.date>=start)&&(!end||r.date<=end));
-function visibleTransactions(){return filtered().filter(r=>(!filter||F.lines(r).some(l=>l.classification===filter))&&(!search||[r.category,r.party,r.method,r.note,r.ref,r.vehicle,r.equipment,r.settlement,r.job].join(' ').toLowerCase().includes(search.toLowerCase()))).sort((a,b)=>sort==='date-desc'?b.date.localeCompare(a.date):sort==='date-asc'?a.date.localeCompare(b.date):sort==='amount-desc'?b.cents-a.cents:a.cents-b.cents)}
-function csvExport(){const columns=['id','date','trade','classification','category','amount','party','method','ref','note','vehicle','equipment','settlement','job','source','externalId','sign','billKey','reversalOf','splits'];const data=visibleTransactions().map(r=>columns.map(k=>(k==='sign'&&r.sign===-1?'-1':F.csvCell(k==='classification'?F.kind(r):k==='amount'?dollars(r.cents):k==='splits'?JSON.stringify(r.splits||[]):r[k]??''))).join(','));const a=document.createElement('a'),url=URL.createObjectURL(new Blob([columns.join(',')+'\n'+data.join('\n')],{type:'text/csv'}));a.href=url;a.download='earnkeep-transactions.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+let category='', minAmount='', maxAmount='', period='custom', ledgerPage=0;
+function boundAmount(value){if(!value.trim())return null;const n=F.cents(value.replace(/^-/,''));
+return value.startsWith('-')?-n:n}
+function visibleTransactions(source=all()){return LedgerFilter.select(source,{start,end,classification:filter,category,min:boundAmount(minAmount),max:boundAmount(maxAmount),search,sort})}
+function csvExport(list=visibleTransactions()){const columns=['id','date','trade','classification','category','amount','party','method','ref','note','vehicle','equipment','settlement','job','source','externalId','sign','billKey','reversalOf','splits'];const data=list.map(r=>columns.map(k=>(k==='sign'&&r.sign===-1?'-1':F.csvCell(k==='classification'?F.kind(r):k==='amount'?dollars(r.cents):k==='splits'?JSON.stringify(r.splits||[]):r[k]??''))).join(','));const a=document.createElement('a'),url=URL.createObjectURL(new Blob([columns.join(',')+'\n'+data.join('\n')],{type:'text/csv'}));a.href=url;a.download='earnkeep-transactions.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 
-function ledger(){panel('Income and expense ledger');button(view,'Add transaction',()=>editor());filters(view,ledger);const q=input(view,'Search',search);q.onchange=()=>{search=q.value;ledger()};const f=input(view,'Classification',filter,'text',[['','All classifications'],...classes]);f.onchange=()=>{filter=f.value;ledger()};const s=input(view,'Sort',sort,'text',[['date-desc','Newest first'],['date-asc','Oldest first'],['amount-desc','Highest amount'],['amount-asc','Lowest amount']]);s.onchange=()=>{sort=s.value;ledger()};button(view,'Export filtered CSV',csvExport);const list=visibleTransactions();el(view,'p',list.length?list.length+' transaction'+(list.length===1?'':'s'):all().length?'No matches. Try a different date, search or classification.':'Your ledger is empty. Add the first payment you received or business expense you paid.');for(const r of list)record(view,r)}
+function ledger(){
+ panel('Income and expense ledger');button(view,'Add transaction',()=>editor());
+ const source=all(),box=el(view,'details');box.open=true;el(box,'summary','Filter transactions');
+ const controls=el(box,'div');controls.className='ledger-filters';
+ function update(){ledgerPage=0;ledger()}
+ function control(label,value,change,choices,type='text'){
+   const n=input(controls,label,value,type,choices);n.onchange=()=>{change(n.value);update()};return n;
+ }
+ const periods=['custom','all','today','yesterday','week','previous-week','month','previous-month','quarter','previous-quarter','year','previous-year'];
+ control('Date range',period,v=>{period=v;if(v!=='custom')[start,end]=LedgerFilter.bounds(v,today())},periods.map(v=>[v,v.replace('-',' ')]));
+ control('From',start,v=>{start=v;period='custom'},null,'date');control('Through',end,v=>{end=v;period='custom'},null,'date');
+ control('Search',search,v=>search=v);
+ control('Classification',filter,v=>filter=v,[['','All classifications'],['all-expenses','All expenses'],...classes]);
+ const categories=[...new Set(source.flatMap(r=>F.lines(r).map(l=>l.category)))].sort();
+ control('Category',category,v=>category=v,[['','All categories'],...categories]);
+ control('Minimum signed amount',minAmount,v=>minAmount=v);
+ control('Maximum signed amount',maxAmount,v=>maxAmount=v);
+ control('Sort',sort,v=>sort=v,['date','amount','description','category'].flatMap(k=>['asc','desc'].map(d=>[k+'-'+d,k+' '+(d==='asc'?'ascending':'descending')])));
+ button(box,'Clear all filters',()=>{start=end=category=filter=minAmount=maxAmount=search='';period='all';sort='date-desc';update()});
+ button(view,'Export complete ledger CSV',()=>csvExport(source));
+ let list;
+ try{if(start&&end&&end<start)throw Error('Through date must be on or after From.');
+ if(minAmount&&maxAmount&&boundAmount(minAmount)>boundAmount(maxAmount))throw Error('Maximum must be at least the minimum.');
+ list=visibleTransactions(source)}catch(e){el(view,'p',e.message);return}
+ button(view,'Export filtered CSV',()=>csvExport(list));
+ const t=F.total(list);
+ el(view,'p','Filtered totals · '+list.length+' transactions · Income '+money(t.income)+' · Expenses '+money(t.expense)+' · Net profit '+money(t.net));
+ if(!list.length){el(view,'p',source.length?'No matches. Change or clear the filters.':'Your ledger is empty.');return}
+ const pages=Math.ceil(list.length/50);ledgerPage=Math.min(ledgerPage,pages-1);
+ el(view,'p','Page '+(ledgerPage+1)+' of '+pages);
+ for(const r of list.slice(ledgerPage*50,(ledgerPage+1)*50))record(view,r);
+ if(ledgerPage>0)button(view,'Previous page',()=>{ledgerPage--;ledger()});
+ if(ledgerPage+1<pages)button(view,'Next page',()=>{ledgerPage++;ledger()});
+}
 function render(){for(const name of ['dash','ledger','bills','reconcile'])$(name).setAttribute('aria-pressed',String(name===tab));if(tab==='ledger')ledger();else if(tab==='bills')bills();else if(tab==='reconcile')reconciliation();else dashboard()}
 $('reconcile').onclick=()=>{tab='reconcile';render()};$('dash').onclick=()=>{tab='dash';render()};$('ledger').onclick=()=>{tab='ledger';render()};$('bills').onclick=()=>{tab='bills';render()};
 

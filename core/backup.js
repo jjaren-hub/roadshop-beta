@@ -17,7 +17,7 @@ const EarnKeepBackup=(()=>{
   if(p.preferences&&(!['system','dark','light',null].includes(p.preferences.theme)||Object.keys(p.preferences).some(k=>k!=='theme')))throw Error('Unsupported preferences.');
   return p;
  }
- async function snapshot(owner){const workspaces=await LocalBooks.list(owner);const vault=localStorage.getItem('roadshop-offline-v1:'+owner);return validPayload({version,owner,createdAt:new Date().toISOString(),origin:location.origin+location.pathname.replace(/[^/]*$/,''),workspaces,vault,preferences:{theme:localStorage.getItem('roadshop-theme')||null}},owner)}
+ async function snapshot(owner){const workspaces=await LocalBooks.list(owner);const vault=localStorage.getItem('roadshop-offline-v1:'+owner);const recordCounts={businesses:workspaces.length,transactions:0,quotes:0};for(const w of workspaces){recordCounts.transactions+=(w.books['roadshop-ledger-v1']||[]).length;recordCounts.quotes+=(w.books['roadshop-quotes-v1']||[]).length}return validPayload({version,appVersion:'EarnKeep V2 beta',recordCounts,owner,createdAt:new Date().toISOString(),origin:location.origin+location.pathname.replace(/[^/]*$/,''),workspaces,vault,preferences:{theme:localStorage.getItem('roadshop-theme')||null}},owner)}
  async function legacySnapshot(owner){
  const books={};for(const k of ['roadshop-ledger-v1','roadshop-quotes-v1','roadshop-shop-rates-v1','roadshop-profile-v2']){const raw=localStorage.getItem(k);if(raw!==null)books[k]=JSON.parse(raw)}
  if(!Object.keys(books).length)throw Error('No older unscoped local records were found on this origin.');

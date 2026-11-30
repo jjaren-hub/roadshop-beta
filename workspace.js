@@ -49,6 +49,7 @@ function totals(parent){
   el(parent,'p','Weekly '+cash(q.weekly)+' · Monthly '+cash(q.monthly)+' · Annual '+cash(q.annual));if(q.cashWeekly)el(parent,'small','Additional nonexpense cash commitments: '+cash(q.cashWeekly)+' / week.');if(q.excluded?.length)el(parent,'small','Already included in operating assumptions: '+q.excluded.join(', ')+'.');
 }
 async function go(step){
+  if(step===5 && new URLSearchParams(location.search).get('settings')==='1')history.replaceState(null,'',location.pathname);
   state.step=step;await save();render();window.scrollTo(0,0);
 }
 function profile(form){
