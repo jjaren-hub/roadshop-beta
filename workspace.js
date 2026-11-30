@@ -5,7 +5,7 @@ const original=BookStore.getItem(key);
 const state=original?JSON.parse(original):{version:2,step:1,complete:false,job:'',profile:{business:BookStore.name},bills:[],operating:{},goals:{},hidden:[]};
 // A completed workspace opens its dashboard on every normal page entry.
 // Editing business settings is an in-page action, not a persisted navigation route.
-if(state.complete && registry[state.job]) state.step=5;
+if(state.complete && registry[state.job]) state.step=new URLSearchParams(location.search).get('settings')==='1'&&!BookStore.readOnly?1:5;
 if(new URLSearchParams(location.search).has('home')) history.replaceState(null,'',location.pathname);
 const pages=['Business profile','Recurring bills','Operating costs','Financial goals','Dashboard'];
 const features={fixed:'Fixed expenses',breakEven:'Break-even revenue',upcoming:'Upcoming bills',target:'Revenue targets',quotes:'Quotes and work orders'};
@@ -98,7 +98,7 @@ function dashboard(){
   const links=[['finance','Finances','finance.html'],...(state.job==='truck'?[['truck','Trucking tools','trucking.html'],['quotes','Quotes (optional)','quotes.html']]:[]),...(state.job==='mechanic'?[['mechanic','Mechanic tools','mechanic.html'],['quotes','Legacy quotes','quotes.html']]:[]),['reports','Reports & reminders','reports.html'],['insights','Business insights','insights.html'],['tax','Taxes & planning','tax-planning.html'],['offline','Offline entry','offline.html'],['classic','Classic ledger','ledger.html?ledger'],['backup','Backup & Recovery','backup.html'],['billing','Billing','billing.html'],['support','Help & support','support.html'],...(commercial?.isAdmin?[['admin','Administration','admin.html']]:[])].filter(([k])=>!['reports','offline'].includes(k)||commercial?.flags?.[k]!==false);
   const link=(parent,s,url,tool)=>{const a=el(parent,'a',s);a.href=url;if(tool)a.dataset.tool=tool;};
   for(const [k,label,url] of links)if(!['billing','support','admin'].includes(k)&&!pref.quickHidden.includes(k)&&!(k==='quotes'&&state.hidden.includes('quotes'))&&!(state.job==='truck'&&k==='quotes'))link(nav,label,url,k);
-  if(!BookStore.readOnly)btn(nav,'Business settings',()=>go(1));
+  if(!BookStore.readOnly)btn(nav,'Business settings',()=>go(1)).classList.add('ek-business-settings-fallback');
   const allTools=el(content,'details');el(allTools,'summary','All tools & shortcuts');const more=el(allTools,'div');more.className='workspace-nav dashboard-nav';for(const [k,label,url] of links)if(!(k==='quotes'&&state.job!=='truck'&&state.hidden.includes('quotes')))link(more,label,url,k);
   const name={actual:'Actual performance',health:'Business health',reminders:'Reminders',...features};
   const metric=(parent,k,v)=>{const a=el(parent,'p');el(a,'small',k);el(a,'strong',v)};
