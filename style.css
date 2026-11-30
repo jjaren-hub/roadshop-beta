@@ -353,3 +353,16 @@ html .ek-side-link[aria-current=page]{background:var(--ek-accent);color:var(--ek
 /* Hide only redundant controls when the sidebar offers the same route. */
 html body.ek-business-settings-in-sidebar .ek-business-settings-fallback{display:none!important}
 html body.ek-sidebar-layout #account{display:none!important}
+
+/* Independently collapsible sidebar groups; Legal remains permanently visible. */
+html body .ek-sidebar .ek-side-group{padding:4px 0}
+html body .ek-sidebar button.ek-side-group-toggle{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:100%;min-height:44px;margin:0;padding:9px 10px;
+  text-align:left;border:0;border-radius:7px;background:transparent;
+  color:var(--ek-muted);font-size:12px;font-weight:750;letter-spacing:1.2px;text-transform:uppercase
+}
+html body .ek-sidebar button.ek-side-group-toggle:hover{background:var(--ek-raised);color:var(--ek-text)}
+html body .ek-sidebar button.ek-side-group-toggle:focus-visible{outline:3px solid var(--ek-focus);outline-offset:-3px}
+.ek-side-chevron{font-size:20px;line-height:1;letter-spacing:0}
+.ek-side-group-links[hidden]{display:none!important}

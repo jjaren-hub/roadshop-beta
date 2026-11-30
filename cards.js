@@ -112,12 +112,34 @@
   function addGroup(parent, name, items) {
     if(!items.length)return;
     const group=make('div','ek-side-group');
-    group.append(make('p','ek-side-label',name));
+    const permanent=name==='Legal';
+    const heading=make(permanent?'p':'button',permanent?'ek-side-label':'ek-side-label ek-side-group-toggle',name);
+    const links=make('div','ek-side-group-links');
+    links.id='ek-side-group-'+name.toLowerCase();
+    let active=false;
     for(const [label,href] of items){
       const a=make('a','ek-side-link',label);a.href=href;
-      const target=new URL(a.href);if(target.pathname.split('/').pop().replace(/\.html$/,'')===route && (!['ledger','workspace'].includes(route) || target.searchParams.get('settings')===new URLSearchParams(location.search).get('settings')))a.setAttribute('aria-current','page');
-      group.append(a);
+      const target=new URL(a.href);
+      if(target.pathname.split('/').pop().replace(/\.html$/,'')===route && (!['ledger','workspace'].includes(route) || target.searchParams.get('settings')===new URLSearchParams(location.search).get('settings'))){
+        a.setAttribute('aria-current','page');active=true;
+      }
+      links.append(a);
     }
+    if(!permanent){
+      heading.type='button';
+      heading.setAttribute('aria-controls',links.id);
+      const chevron=make('span','ek-side-chevron','›');
+      chevron.setAttribute('aria-hidden','true');
+      heading.append(chevron);
+      function setOpen(open){
+        heading.setAttribute('aria-expanded',String(open));
+        links.hidden=!open;
+        chevron.textContent=open?'⌄':'›';
+      }
+      setOpen(active || (name==='Business' && route==='ledger' && !new URLSearchParams(location.search).has('settings')));
+      heading.addEventListener('click',()=>setOpen(links.hidden));
+    }
+    group.append(heading,links);
     parent.append(group);
   }
   function build(){
