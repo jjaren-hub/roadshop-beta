@@ -170,10 +170,11 @@
       business.push(['Insights','insights.html'],['Tax planning','tax-planning.html']);
       if(flags?.offline!==false)business.push(['Offline entry','offline.html']);
     }
+    const canEditBusiness=ready&&!BookStore.readOnly;
+    if(canEditBusiness)business.push(['Current business settings','workspace.html?settings=1']);
     addGroup(panel,'Business',business);
     addGroup(panel,'Account',[['My account / businesses','account.html?switch=1'],['Subscription & billing','billing.html'],['Backups & recovery','backup.html'],['Customer support','support.html']]);
-    const canEditBusiness=ready&&!BookStore.readOnly;
-    addGroup(panel,'Settings',[...(canEditBusiness?[['Current business settings','workspace.html?settings=1']]:[]),['App settings','ledger.html?ledger&settings=1']]);
+    addGroup(panel,'Settings',[['App settings','ledger.html?ledger&settings=1']]);
     document.body.classList.toggle('ek-business-settings-in-sidebar',canEditBusiness);
     addGroup(panel,'Legal',[['Privacy Policy','privacy.html'],['Terms of Service','terms.html']]);
     const close=()=>{side.classList.remove('ek-side-open');toggle.setAttribute('aria-expanded','false');toggle.textContent='☰ Menu';};
