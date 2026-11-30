@@ -51,4 +51,6 @@ run(fs.readFileSync('core/occupations.js','utf8'));
 equal(run("['Detention','Layover','TONU'].every(x=>ledgerCategoryOptions('Trucking').includes(x))"),true);
 equal(run("ledgerCategoryOptions('Trucking',['Imported custom','Detention']).filter(x=>['Imported custom','Detention'].includes(x))"),['Detention','Imported custom']);
 equal(run("ledgerCategoryOptions('Mechanic').includes('TONU')"),false);
+equal(run("entryCategoryOptions('Trucking','Income',[{trade:'Trucking',type:'Income',category:'Custom income'},{trade:'Trucking',type:'Expense',category:'Custom expense'},{trade:'Mechanic',type:'Income',category:'Other trade'}]).filter(x=>x.startsWith('Custom')||x==='Other trade')"),['Custom income']);
+equal(run("entryCategoryOptions('Trucking','Income',[{trade:'Trucking',type:'Income',category:'Detention'}]).filter(x=>x==='Detention').length"),1);
 console.log('PASS '+checks+' V2 assertions. Google transport and consent in this suite are simulated.');

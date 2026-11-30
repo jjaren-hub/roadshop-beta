@@ -12,3 +12,5 @@ The admin campaign dashboard can now reconcile attributable pre-tax subscription
 - Added independent Google Drive and local-folder sidebar backup shortcuts. Google authorization is session-only and may require reconnection. Passwords are not retained. Both shortcuts delegate to existing verified backup operations.
 
 - Added TONU to standard trucking income categories and included all trade-specific defaults alongside recorded custom categories in ledger filtering. Corrected duplicate backup module loading on authenticated workspace pages.
+
+- Added an explicit + Add custom category option in the original ledger entry editor, with a named input and automatic reuse of saved categories scoped to the selected business and entry type.
