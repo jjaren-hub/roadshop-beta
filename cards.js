@@ -144,17 +144,26 @@
   }
   function installBackupShortcuts(group,sidebar){
     const B=EarnKeepBackup,D=EarnKeepDrive;
-    const drive=make('button','ek-quick-backup','☁');drive.type='button';drive.hidden=true;drive.setAttribute('aria-label','Quick Google Drive backup');drive.title='Back up to Google Drive';
-    const folder=make('button','ek-quick-backup','▣');folder.type='button';folder.hidden=true;folder.setAttribute('aria-label','Quick local folder backup');folder.title='Back up to local folder';
-    const live=make('p','ek-quick-status');live.hidden=true;live.setAttribute('role','status');live.setAttribute('aria-live','polite');sidebar.append(live);
+    function iconButton(label,title,paths){
+      const button=make('button','ek-quick-backup');button.type='button';button.hidden=true;button.setAttribute('aria-label',label);button.title=title;
+      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','22');svg.setAttribute('height','22');svg.setAttribute('aria-hidden','true');
+      for(const [d,fill] of paths){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill',fill);svg.append(path)}
+      button.append(svg);return button;
+    }
+    const drive=iconButton('Quick Google Drive backup','Back up to Google Drive',[
+      ['M8.2 2h7.6L24 16h-7.6z','#fbbc04'],['M8.2 2 0 16l3.8 6.5 12-20.5z','#34a853'],['M0 16h24l-3.8 6.5H3.8z','#4285f4']]);
+    const folder=iconButton('Quick local folder backup','Back up to local folder',[
+      ['M2 4h7l2 3h11v13H2z','currentColor'],['M11 9h2v5h3l-4 4-4-4h3z','var(--ek-surface)']]);
+    const live=make('p','ek-quick-status');live.hidden=true;live.setAttribute('role','status');live.setAttribute('aria-live','polite');sidebar.insertBefore(live,sidebar.querySelector('.ek-side-panel'));
     group.append(drive,folder);
     let owner='',cfg=null,ready=false,run=false,generation=0;
     const say=message=>{live.hidden=!message;live.textContent=message};
     function render(){drive.hidden=!owner||!B.drivePrefs(owner).enabled;folder.hidden=!owner||!cfg?.enabled||!cfg.directory||!navigator.locks;group.hidden=drive.hidden&&folder.hidden;drive.disabled=folder.disabled=run;}
     async function refresh(){
+      if(!sidebar.isConnected)return;
       const rev=++generation;
       try{
-        const user=await DeviceSession.user();if(rev!==generation)return;
+        const user=await DeviceSession.user();if(rev!==generation||!sidebar.isConnected)return;
         if(owner!==user?.id){if(owner)D.clear();owner=user?.id||'';cfg=null;}
         if(!owner){render();return}
         const current=owner;let settings=null;try{settings=await B.config(current)}catch{}
@@ -203,11 +212,11 @@
       finally{run=false;render();refresh()}
     }
     drive.onclick=()=>quick('drive');folder.onclick=()=>quick('folder');
-    window.addEventListener('earnkeep-backup-settings',()=>{render();refresh()});
-    window.addEventListener('storage',e=>{if(!e.key||e.key===DeviceSession.authKey||e.key.startsWith('earnkeep-backup:')){if(!e.key||e.key===DeviceSession.authKey){owner='';cfg=null;D.clear()}render();refresh()}});
+    window.addEventListener('earnkeep-backup-settings',e=>{if(!sidebar.isConnected)return;if(e.detail?.owner===owner&&e.detail.kind==='folder')cfg=e.detail.config;render();refresh()});
+    window.addEventListener('storage',e=>{if(!sidebar.isConnected)return;if(!e.key||e.key===DeviceSession.authKey||e.key.startsWith('earnkeep-backup:')){if(!e.key||e.key===DeviceSession.authKey){owner='';cfg=null;D.clear()}render();refresh()}});
     window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
-    window.cloudClient?.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||session&&owner&&session.user.id!==owner){owner='';cfg=null;D.clear();render()}setTimeout(refresh,0)});
-    refresh();
+    window.cloudClient?.auth.onAuthStateChange((event,session)=>{if(!sidebar.isConnected)return;if(event==='SIGNED_OUT'||session&&owner&&session.user.id!==owner){owner='';cfg=null;D.clear();render()}setTimeout(refresh,0)});
+    queueMicrotask(refresh);
   }
   function build(){
     if(document.body.hasAttribute('data-auth-pending'))return;

@@ -9,9 +9,9 @@ const EarnKeepBackup=(()=>{
  const stamp=s=>typeof s==='string'&&Number.isFinite(Date.parse(s))&&Date.parse(s)<=Date.now()+60000;
  const key=(owner,k)=>'earnkeep-backup:'+owner+':'+k;
  const read=(owner,k)=>{try{return JSON.parse(localStorage.getItem(key(owner,k))||'null')}catch{return null}};
- const notify=()=>window.dispatchEvent(new Event('earnkeep-backup-settings'));
+ const notify=detail=>{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('earnkeep-backup-settings',{detail}))};
  const write=(owner,k,v)=>{localStorage.setItem(key(owner,k),JSON.stringify(v));if(k==='drivePrefs'||k==='folderRevision')notify();};
- const drivePrefs=owner=>read(owner,'drivePrefs')||{enabled:false,encrypted:null};
+ const drivePrefs=owner=>{const p=read(owner,'drivePrefs');return {enabled:p?.enabled===true,encrypted:typeof p?.encrypted==='boolean'?p.encrypted:null}};
  function setDrivePrefs(owner,patch){const next={...drivePrefs(owner),...patch};write(owner,'drivePrefs',next);return next;}
  function validPayload(p,owner){
   if(!p||p.version!==version||p.owner!==owner||!stamp(p.createdAt)||!Array.isArray(p.workspaces)||p.workspaces.length>1000)throw Error('Backup belongs to another account or uses an unsupported format.');
@@ -49,7 +49,7 @@ const EarnKeepBackup=(()=>{
  function age(owner,now=Date.now()){const last=read(owner,'last');let first=read(owner,'first');if(!stamp(first)){first=new Date(now).toISOString();try{write(owner,'first',first)}catch{/* backup downloads remain available even when localStorage is full */}}const base=stamp(last?.date)?last.date:first;return {last:stamp(last?.date)?last.date:null,days:Math.max(0,Math.floor((now-Date.parse(base))/day))}}
  function filename(p){return 'earnkeep-backup-'+p.createdAt.replace(/[:.]/g,'-')+'-'+crypto.randomUUID().slice(0,8)+'.json'}
  let dbPromise;function configDB(){if(!dbPromise)dbPromise=new Promise((res,rej)=>{const q=indexedDB.open('earnkeep-backup-settings-v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('config');q.onsuccess=()=>res(q.result);q.onerror=()=>{dbPromise=null;rej(q.error)};q.onblocked=()=>{dbPromise=null;rej(Error('Backup settings unavailable'))}});return dbPromise}
- async function config(owner,value){const db=await configDB();return new Promise((res,rej)=>{const t=db.transaction('config',value===undefined?'readonly':'readwrite'),o=t.objectStore('config');let q=value===undefined?o.get(owner):value===null?o.delete(owner):o.put(value,owner);t.oncomplete=()=>{if(value!==undefined){try{write(owner,'folderRevision',Date.now())}catch{notify()}}res(q.result)};t.onabort=()=>rej(t.error);})}
+ async function config(owner,value){const db=await configDB();return new Promise((res,rej)=>{const t=db.transaction('config',value===undefined?'readonly':'readwrite'),o=t.objectStore('config');let q=value===undefined?o.get(owner):value===null?o.delete(owner):o.put(value,owner);t.oncomplete=()=>{if(value!==undefined){try{write(owner,'folderRevision',crypto.randomUUID())}catch{}notify({owner,kind:'folder',config:value})}res(q.result)};t.onabort=()=>rej(t.error);})}
  async function writeExternal(owner,dir,p,pass=''){
   const text=await encode(p,pass),name=filename(p),file=await dir.getFileHandle(name,{create:true}),writer=await file.createWritable();
   try{await writer.write(text);await writer.close()}catch(e){try{await writer.abort()}catch{}throw e}

@@ -398,3 +398,7 @@ html .ek-quick-backup{min-width:44px;min-height:44px;padding:4px;font-size:20px;
 .ek-quick-dialog input{width:100%}
 @media(max-width:450px){.ek-side-top{gap:4px;padding:8px}.ek-side-brand img{width:28px;height:28px}html .ek-side-brand{gap:4px;font-size:17px}html .ek-side-toggle{padding:6px;white-space:nowrap}}
 @media(max-width:330px){html .ek-side-brand{font-size:14px}.ek-side-brand img{width:24px;height:24px}}
+
+.ek-quick-backup svg{display:block;margin:auto;flex-shrink:0}
+.ek-side-top:has(.ek-side-backups:not([hidden])){gap:4px;padding:8px}
+@media(min-width:900px){.ek-side-top:has(.ek-side-backups:not([hidden])) .ek-side-brand{font-size:17px;gap:4px}.ek-side-top:has(.ek-side-backups:not([hidden])) .ek-side-brand img{width:26px;height:26px}}

@@ -229,19 +229,37 @@ try {
   await expectText(text('No matches. Change or clear the filters.'),'empty filtered ledger');
   await press('Clear all filters');check(await snapshot(),preFilter,'filtering preserves the original records');
   await go('backup.html');
-  let driveFile='',broken=false;
+  let driveFile='',broken=false,quickUploads=0;
   await context.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'text/javascript',body:"window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:c=>({requestAccessToken:()=>c.callback({access_token:'simulated',expires_in:3600})}),revoke:(_,cb)=>cb({successful:true})}}}"}));
   await context.route('https://www.googleapis.com/**',async route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
     const headers={'Access-Control-Allow-Origin':new URL(root).origin,'Access-Control-Allow-Methods':'GET,POST,PUT,OPTIONS','Access-Control-Allow-Headers':'*','Access-Control-Expose-Headers':'Location'};
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(req.method()==='POST')return route.fulfill({status:200,headers:{...headers,Location:'https://www.googleapis.com/upload/fixture'},body:''});
-    if(req.method()==='PUT'){driveFile=req.postData();return route.fulfill({headers,json:{id:'fixture',size:driveFile.length}})}
+    if(req.method()==='PUT'){quickUploads++;driveFile=req.postData();return route.fulfill({headers,json:{id:'fixture',size:driveFile.length}})}
     if(path.endsWith('/fixture'))return route.fulfill({headers,body:broken?'{}':driveFile});
     return route.fulfill({headers,json:{files:[{id:'fixture',name:'QA.json',size:driveFile.length,createdTime:new Date().toISOString()}]}});
   });
-  await press('Enable Google sign-in');await press('Connect Google Drive');await press('Back up to Google Drive');
+  const quickDrive=page.locator('button[aria-label="Quick Google Drive backup"]');
+  const quickFolder=page.locator('button[aria-label="Quick local folder backup"]');
+  await quickDrive.waitFor({state:'attached'});check(await quickDrive.isVisible(),false,'Drive shortcut hidden before enablement');
+  check(await quickFolder.isVisible(),false,'local folder shortcut hidden before enablement');
+  await press('Enable Google sign-in');await press('Connect Google Drive');
+  await quickDrive.waitFor({state:'visible'});check(await quickDrive.isVisible(),true,'Drive shortcut visible after connection');
+  await press('Back up to Google Drive');
   await expectText(text('Drive backup uploaded and verified.'),'simulated Drive readback');
+  const uploadsBeforeQuick=quickUploads;await quickDrive.click();
+  await expectText(text('Google Drive backup uploaded and verified.'),'quick Drive backup readback');
+  check(quickUploads,uploadsBeforeQuick+1,'one quick tap creates exactly one verified upload');
+  await page.setViewportSize({width:320,height:840});
+  check(await page.evaluate(()=>{const h=document.querySelector('.ek-side-top');return h.scrollWidth<=h.clientWidth}),true,'mobile quick shortcut fits 320px header');
+  await page.setViewportSize({width:1280,height:850});
+  await page.evaluate(()=>{const B=EarnKeepBackup;window.originalQuickConfig=B.config;window.originalFolderNow=B.folderNow;B.config=async()=>({enabled:true,directory:{queryPermission:async()=> 'granted'}});B.folderNow=async()=>{window.quickFolderRuns=(window.quickFolderRuns||0)+1};window.dispatchEvent(new Event('earnkeep-backup-settings'))});
+  await quickFolder.waitFor({state:'visible'});check(await quickDrive.isVisible(),true,'folder enablement preserves Drive shortcut');
+  await quickFolder.click();await expectText(text('Local folder backup written and verified.'),'local shortcut delegates to folder backup');
+  check(await page.evaluate(()=>window.quickFolderRuns),1,'folder quick action invoked once');
+  await page.evaluate(()=>{EarnKeepBackup.config=window.originalQuickConfig;EarnKeepBackup.folderNow=window.originalFolderNow;window.dispatchEvent(new Event('earnkeep-backup-settings'))});
+  await quickFolder.waitFor({state:'hidden'});check(await quickDrive.isVisible(),true,'folder disable leaves Drive shortcut visible');
   await press('View available backups');await expectText(text(/QA.json/),'compatible Drive list');
   const beforeDriveRestore=await snapshot();broken=true;await press('Preview and restore');
   await expectText(text(/Unsupported backup version/),'corrupt Drive download rejected');check(await snapshot(),beforeDriveRestore,'corrupt backup preserved books');
@@ -256,7 +274,13 @@ try {
     try{await LocalBooks.replaceMatching(owner,[base],expected.map(w=>({...w,revision:w.revision+1})));return false}catch{}
     return JSON.stringify(after)===JSON.stringify(expected)&&JSON.stringify(await LocalBooks.list(owner))===JSON.stringify(expected);
   },id);check(atomic,true,'duplicate and stale restore roll back');
+  // Navigation discards OAuth tokens but not the explicit account-scoped enablement.
+  await go('backup.html');await quickDrive.waitFor({state:'visible'});
+  await page.waitForFunction(()=>Boolean(window.google?.accounts?.oauth2));
+  await quickDrive.click();await expectText(text('Google Drive backup uploaded and verified.'),'quick shortcut reconnects after navigation');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Disconnect Google Drive'));
   await press('Disconnect Google Drive');await expectText(text('Google Drive disconnected.'),'simulated revocation');
+  await quickDrive.waitFor({state:'hidden'});check(await quickDrive.isVisible(),false,'Drive shortcut hidden after explicit disconnect');
   await go('reports.html');
   const setup=await page.evaluate(async owner=>{
     const [fleet]=await LocalBooks.list(owner),p=fleet.books[Planning.key],today=Q.today();

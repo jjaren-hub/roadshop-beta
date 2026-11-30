@@ -13,3 +13,5 @@ PR 23 merged as 306bbddb8e54f7ddef13f227d16891ea8436354d and deployed. The beta 
 Owner approved Canada alongside the United States. Updated geographic acceptance criteria in the readiness report and owner actions. No runtime or Stripe settings were changed.
 
 Owner expanded the launch markets to the full Stripe Managed Payments indirect-tax coverage list applicable to EarnKeep. Updated the release criteria and retained prior test history.
+
+Quick-backup implementation on feature/v2-quick-backup. Account-scoped enablement and separate sidebar icons are implemented. Browser and real provider verification remain pending. Production unchanged.
