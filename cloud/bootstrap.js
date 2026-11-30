@@ -1,6 +1,12 @@
 BookStore.start().then(async ready=>{
   if(!ready)return;
-  const backupScript=document.createElement('script');backupScript.src='core/backup.js';backupScript.onload=()=>{const main=document.querySelector('main');if(main)EarnKeepBackup.attach(BookStore.ownerId,main)};document.head.append(backupScript);
+  // Shared navigation pages already load the backup module. Do not redeclare it.
+  const attachBackup=()=>{
+    const attach=()=>{const main=document.querySelector('main');if(main)EarnKeepBackup.attach(BookStore.ownerId,main)};
+    if(typeof EarnKeepBackup!=='undefined'){attach();return}
+    const backupScript=document.createElement('script');backupScript.src='core/backup.js';backupScript.onload=attach;document.head.append(backupScript);
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attachBackup,{once:true});else attachBackup();
   const entry=document.getElementById('entry-script').dataset.src;
   if(BookStore.readOnly){
     const notice=document.createElement('p');
