@@ -149,7 +149,7 @@ function dashboardSettings(){
   el(prefs,'h3','Widgets');for(const [i,k] of pref.order.entries()){const line=el(prefs,'div');line.className='retention-preference';const label=el(line,'label'),check=el(label,'input');check.type='checkbox';check.checked=!pref.hidden.includes(k);label.append(' '+name[k]);check.onchange=()=>persist({hidden:check.checked?pref.hidden.filter(x=>x!==k):[...pref.hidden,k]}).catch(e=>feedback.textContent=e.message);for(const [delta,labelText] of [[-1,'↑'],[1,'↓']]){const b=btn(line,labelText,()=>{const order=pref.order.slice();[order[i],order[i+delta]]=[order[i+delta],order[i]];return persist({order})});b.disabled=i+delta<0||i+delta>=pref.order.length;b.setAttribute('aria-label','Move '+name[k]+(delta<0?' up':' down'));}}
   el(prefs,'h3','Quick actions');for(const [k,l] of links.filter(([k])=>!['billing','support','admin'].includes(k)&&!(state.job==='truck'&&k==='quotes'))){const label=el(prefs,'label'),check=el(label,'input');check.type='checkbox';check.checked=!pref.quickHidden.includes(k);label.append(' '+l);check.onchange=()=>persist({quickHidden:check.checked?pref.quickHidden.filter(x=>x!==k):[...pref.quickHidden,k]}).catch(e=>feedback.textContent=e.message);}
   el(prefs,'small','Hidden shortcuts remain in All tools & shortcuts. Sidebar navigation is unaffected.');
-  btn(prefs,'Reset dashboard layout',()=>persist({order:Retention.widgets.slice(),hidden:[],quickHidden:[],period:'week'}));
+  btn(prefs,'Reset dashboard layout',()=>persist({order:Retention.widgets.slice(),hidden:[],quickHidden:Retention.prefs({}).quickHidden.slice(),period:'week'}));
 }
 function render(){
   content.replaceChildren();const step=state.step;
