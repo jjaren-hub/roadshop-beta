@@ -20,3 +20,5 @@ Local result: 15 suites passed and 0 failed on the release candidate. All 80 pub
 
 - PR 23, release commit 306bbddb8e54f7ddef13f227d16891ea8436354d. Pages deployment 46522164834 succeeded. An independent comparison matched all 80 deployed asset hashes. After both older beta tabs released the offline cache, the new administrator dashboard reconciled the paid fixture to exactly $4.99 in subscription revenue excluding tax and before fees. The same campaign displayed one registration, one trial and one paid conversion. The four isolated checkout campaigns were deactivated after testing. The final rollback patch reproduced both v7 commercial files byte-for-byte in a temporary copy.
 Final hosted quality gate 46522167018 passed against the PR 23 deployment.
+
+Geographic scope amendment: Canadian checkout is now expected to succeed. The historical Canadian attempt established neither success nor decline. The previous Canadian-decline criterion is retired. US checkout evidence remains valid.

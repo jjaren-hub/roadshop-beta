@@ -9,3 +9,5 @@ Implementation checkpoint b6b1fb5. Validated feature head 652db3f. Beta PR 21 me
 PR 22 merged as c7c0647. All 80 published assets matched and the hosted beta quality gate succeeded. The owner corrected the Google origin and explicitly authorized the testing warning. Actual Drive recovery passed. A dedicated Sandbox clock advanced the 14-day trial through a paid renewal and the webhook recorded a campaign conversion. The temporary fixture-only clock route was removed; the deployed source was independently compared with the release. Added an administrator-only on-demand revenue reconciliation using retained payments and pre-tax invoice totals.
 
 PR 23 merged as 306bbddb8e54f7ddef13f227d16891ea8436354d and deployed. The beta administrator verified $4.99 reconciled revenue. The four isolated checkout campaign codes were deactivated. Resume with the Canadian billing decision in V2_OWNER_ACTIONS.md.
+
+Owner approved Canada alongside the United States. Updated geographic acceptance criteria in the readiness report and owner actions. No runtime or Stripe settings were changed.
