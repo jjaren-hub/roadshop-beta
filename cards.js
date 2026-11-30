@@ -197,7 +197,7 @@
       try{
         if(kind==='drive'){
           if(navigator.onLine===false)throw Error('Connect to the internet to back up to Google Drive.');
-          if(!ready){await D.load();ready=true;say('Google sign-in loaded. Tap backup again to reconnect.');return}
+          if(!ready&&!window.google?.accounts?.oauth2){await D.load();ready=true;say('Google sign-in loaded. Tap backup again to reconnect.');return}
           if(!D.connected(id)){say('Reconnect Google Drive to continue…');await D.connect(id)}
           if((await DeviceSession.user())?.id!==id||!B.drivePrefs(id).enabled)throw Error('Account or backup settings changed.');
           const pass=await passwordFor(B.drivePrefs(id));if(pass===null){say('Backup canceled.');return}

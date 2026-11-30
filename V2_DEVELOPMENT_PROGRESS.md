@@ -15,3 +15,5 @@ Owner approved Canada alongside the United States. Updated geographic acceptance
 Owner expanded the launch markets to the full Stripe Managed Payments indirect-tax coverage list applicable to EarnKeep. Updated the release criteria and retained prior test history.
 
 Quick-backup implementation on feature/v2-quick-backup. Account-scoped enablement and separate sidebar icons are implemented. Browser and real provider verification remain pending. Production unchanged.
+
+Pre-merge source parsing and 19 simulated quick-backup checks passed. The beta feature branch is ready for hosted regression testing. Google SDK permissions are limited to the same endpoints already used by the backup page and loaded only when Drive enablement is present or explicitly requested.

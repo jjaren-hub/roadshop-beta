@@ -26,3 +26,5 @@ Geographic scope amendment: Canadian checkout is now expected to succeed. The hi
 The latest approved market scope is the full applicable Stripe Managed Payments tax-coverage list. Only the US checkout has a confirmed completion. Representative covered international checkout and exclusion of an uncovered destination remain unverified.
 
 Quick-backup acceptance: added simulated core assertions for disabled/wrong-account rejection, interruption, duplicate prevention and password forwarding, plus browser assertions for independent visibility, mobile layout, verified Drive action, reconnect and disconnect. Full browser run and real provider verification remain pending. Earlier V2 evidence is retained.
+
+Pre-merge isolated check: 19 source-parse and simulated Drive assertions passed, including disabled/wrong-account rejection without upload, interrupted and corrupted readback rejection, concurrent-tap rejection, password forwarding, verification, and disconnect. Chromium regression and actual provider/device checks for the new shortcut are pending.
