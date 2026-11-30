@@ -176,7 +176,7 @@
       if(flags?.offline!==false)business.push(['Offline entry','offline.html']);
     }
     const canEditBusiness=ready&&!BookStore.readOnly;
-    if(canEditBusiness)business.push(['Current business settings','workspace.html?settings=1']);
+    if(canEditBusiness)business.push(['Dashboard settings','workspace.html?settings=dashboard'],['Current business settings','workspace.html?settings=1']);
     addGroup(panel,'Business',business);
     addGroup(panel,'Account',[['My account / businesses','account.html?switch=1'],['Subscription & billing','billing.html'],['Backups & recovery','backup.html'],['Customer support','support.html']]);
     addGroup(panel,'Settings',[['App settings','ledger.html?ledger&settings=1']]);

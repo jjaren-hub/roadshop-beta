@@ -378,3 +378,9 @@ html .ek-side-guide{justify-content:space-between;gap:12px;margin:4px 0 10px;bor
 .guide-page .guide-chapter li{margin:8px 0}
 .guide-page .guide-note{background:var(--ek-raised);border:1px solid var(--ek-line);border-left:4px solid var(--ek-focus);border-radius:8px;padding:12px 14px;margin:16px 0}
 .guide-page .guide-note p{margin:6px 0 0}
+
+/* Dedicated dashboard preferences: keep existing accessible controls. */
+.ek-dashboard-settings{margin-top:16px}
+.ek-dashboard-settings>label{display:flex;align-items:center;gap:12px;min-height:44px;margin:8px 0}
+.ek-dashboard-settings label>input[type=checkbox]{flex:0 0 auto;min-height:20px;width:20px}
+.ek-dashboard-settings .retention-preference{margin:6px 0}

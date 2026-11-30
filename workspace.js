@@ -88,6 +88,9 @@ function operating(form){
   if(!module.fields.length)el(form,'p','Recurring bills cover your fixed costs. Continue to set your financial goals.');
   fields(form,data,module.fields);
 }
+function dashboardLinks(commercial){
+  return [['finance','Finances','finance.html'],...(state.job==='truck'?[['truck','Trucking tools','trucking.html'],['quotes','Quotes (optional)','quotes.html']]:[]),...(state.job==='mechanic'?[['mechanic','Mechanic tools','mechanic.html'],['quotes','Legacy quotes','quotes.html']]:[]),['reports','Reports & reminders','reports.html'],['insights','Business insights','insights.html'],['tax','Taxes & planning','tax-planning.html'],['offline','Offline entry','offline.html'],['classic','Classic ledger','ledger.html?ledger'],['backup','Backup & Recovery','backup.html'],['billing','Billing','billing.html'],['support','Help & support','support.html'],...(commercial?.isAdmin?[['admin','Administration','admin.html']]:[])].filter(([k])=>!['reports','offline'].includes(k)||commercial?.flags?.[k]!==false);
+}
 function dashboard(){
   const mod=registry[state.job],p=state.profile,pref=Retention.prefs(state),today=localDay();
   const raw=validate(JSON.parse(BookStore.getItem('roadshop-ledger-v1')||'[]')),legacy=WorkPayments.rows(JSON.parse(BookStore.getItem('roadshop-quotes-v1')||'[]')),rows=[...new Map([...raw,...legacy].map(r=>[r.id,r])).values()];
@@ -95,7 +98,7 @@ function dashboard(){
   const q=forecast(state,today),assumptions=state.operating[state.job]||{};
   const commercial=window.RoadCommercial?.status;logo(content);const titleRow=el(content,'div');titleRow.className='dashboard-title-row';el(titleRow,'h1',p.business);const subscription=el(titleRow,'a','Subscription');subscription.className='dashboard-subscription-link';subscription.href='subscribe.html';if(commercial?.announcement)el(content,'p',commercial.announcement);if(commercial&&!RoadCommercial.access(commercial))el(content,'p','Subscription inactive. Your records are available for viewing and export; new writes require an eligible plan.');el(content,'p',[mod.label,p.subtype].filter(Boolean).join(' · '));
   const nav=el(content,'div');nav.className='actions workspace-nav dashboard-nav';
-  const links=[['finance','Finances','finance.html'],...(state.job==='truck'?[['truck','Trucking tools','trucking.html'],['quotes','Quotes (optional)','quotes.html']]:[]),...(state.job==='mechanic'?[['mechanic','Mechanic tools','mechanic.html'],['quotes','Legacy quotes','quotes.html']]:[]),['reports','Reports & reminders','reports.html'],['insights','Business insights','insights.html'],['tax','Taxes & planning','tax-planning.html'],['offline','Offline entry','offline.html'],['classic','Classic ledger','ledger.html?ledger'],['backup','Backup & Recovery','backup.html'],['billing','Billing','billing.html'],['support','Help & support','support.html'],...(commercial?.isAdmin?[['admin','Administration','admin.html']]:[])].filter(([k])=>!['reports','offline'].includes(k)||commercial?.flags?.[k]!==false);
+  const links=dashboardLinks(commercial);
   const link=(parent,s,url,tool)=>{const a=el(parent,'a',s);a.href=url;if(tool)a.dataset.tool=tool;};
   for(const [k,label,url] of links)if(!['billing','support','admin'].includes(k)&&!pref.quickHidden.includes(k)&&!(k==='quotes'&&state.hidden.includes('quotes'))&&!(state.job==='truck'&&k==='quotes'))link(nav,label,url,k);
   if(!BookStore.readOnly)btn(nav,'Business settings',()=>go(1)).classList.add('ek-business-settings-fallback');
@@ -132,18 +135,28 @@ function dashboard(){
     link(n,'Trucking overview','trucking.html');
   }
   for(const k of pref.order)if(!pref.hidden.includes(k))widget(k);
-  const prefs=el(content,'details');el(prefs,'summary','Customize dashboard and navigation');
-  const persist=async(next)=>{state.retention={...pref,...next};await save();render();[...content.querySelectorAll('details')].at(-1).open=true;};
+}
+function dashboardSettings(){
+  const pref=Retention.prefs(state),links=dashboardLinks(window.RoadCommercial?.status);
+  const name={actual:'Actual performance',health:'Business health',reminders:'Reminders',...features};
+  el(content,'h1','Dashboard settings');
+  el(content,'p','Customize the dashboard for this business. Changes are saved automatically.');
+  const back=el(content,'a','Return to dashboard');back.href='workspace.html?home=1';
+  const prefs=el(content,'section');prefs.className='card ek-dashboard-settings';
+  el(prefs,'h2','Customize dashboard and navigation');
+  const persist=async(next)=>{state.retention={...pref,...next};await save();render();};
   const period=el(el(prefs,'label','Reporting period'),'select');for(const [k,l] of [['week','Week to date'],['month','Month to date']])period.add(new Option(l,k));period.value=pref.period;period.onchange=()=>persist({period:period.value}).catch(e=>feedback.textContent=e.message);
   el(prefs,'h3','Widgets');for(const [i,k] of pref.order.entries()){const line=el(prefs,'div');line.className='retention-preference';const label=el(line,'label'),check=el(label,'input');check.type='checkbox';check.checked=!pref.hidden.includes(k);label.append(' '+name[k]);check.onchange=()=>persist({hidden:check.checked?pref.hidden.filter(x=>x!==k):[...pref.hidden,k]}).catch(e=>feedback.textContent=e.message);for(const [delta,labelText] of [[-1,'↑'],[1,'↓']]){const b=btn(line,labelText,()=>{const order=pref.order.slice();[order[i],order[i+delta]]=[order[i+delta],order[i]];return persist({order})});b.disabled=i+delta<0||i+delta>=pref.order.length;b.setAttribute('aria-label','Move '+name[k]+(delta<0?' up':' down'));}}
   el(prefs,'h3','Quick actions');for(const [k,l] of links.filter(([k])=>!['billing','support','admin'].includes(k)&&!(state.job==='truck'&&k==='quotes'))){const label=el(prefs,'label'),check=el(label,'input');check.type='checkbox';check.checked=!pref.quickHidden.includes(k);label.append(' '+l);check.onchange=()=>persist({quickHidden:check.checked?pref.quickHidden.filter(x=>x!==k):[...pref.quickHidden,k]}).catch(e=>feedback.textContent=e.message);}
-  el(prefs,'small','Hidden shortcuts remain in All tools. Business settings always stays available.');
-  const appearance=el(prefs,'a','Change light or dark mode in App settings');appearance.href='ledger.html?ledger&settings=1';
+  el(prefs,'small','Hidden shortcuts remain in All tools & shortcuts. Sidebar navigation is unaffected.');
   btn(prefs,'Reset dashboard layout',()=>persist({order:Retention.widgets.slice(),hidden:[],quickHidden:[],period:'week'}));
 }
 function render(){
   content.replaceChildren();const step=state.step;
-  if(step===5 && registry[state.job])return dashboard();
+  if(step===5 && registry[state.job]){
+    if(new URLSearchParams(location.search).get('settings')==='dashboard'&&!BookStore.readOnly)return dashboardSettings();
+    return dashboard();
+  }
   el(content,'p','Step '+step+' of 5');el(content,'h1',pages[step-1]);
   const form=el(content,'form');form.id='wizard';form.className='qform card';
   if(state.complete){form.dataset.editSettings='';el(form,'h2',pages[step-1]+' settings');}
