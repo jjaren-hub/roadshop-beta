@@ -13,3 +13,7 @@ PR 23 merged as 306bbddb8e54f7ddef13f227d16891ea8436354d and deployed. The beta 
 Owner approved Canada alongside the United States. Updated geographic acceptance criteria in the readiness report and owner actions. No runtime or Stripe settings were changed.
 
 Owner expanded the launch markets to the full Stripe Managed Payments indirect-tax coverage list applicable to EarnKeep. Updated the release criteria and retained prior test history.
+
+Quick-backup implementation on feature/v2-quick-backup. Account-scoped enablement and separate sidebar icons are implemented. Browser and real provider verification remain pending. Production unchanged.
+
+Pre-merge source parsing and 19 simulated quick-backup checks passed. The beta feature branch is ready for hosted regression testing. Google SDK permissions are limited to the same endpoints already used by the backup page and loaded only when Drive enablement is present or explicitly requested.

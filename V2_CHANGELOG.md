@@ -8,3 +8,5 @@ V2 development baseline established on 2026-11-30.
 - Updated stale test selectors for the existing support email and sidebar. Fixed dashboard return after visiting business settings and preserved the read-only check before restore file inspection.
 
 The admin campaign dashboard can now reconcile attributable pre-tax subscription revenue against retained provider payments. The released beta was verified with a real Google Drive round trip and a paid Managed Payments Sandbox renewal.
+
+- Added independent Google Drive and local-folder sidebar backup shortcuts. Google authorization is session-only and may require reconnection. Passwords are not retained. Both shortcuts delegate to existing verified backup operations.

@@ -16,3 +16,6 @@ The V1/V2 test matrix passed 15 local suites, including 193 subscription/recover
 No fixed recurring costs were added. Backups use the customer's Google storage. Admin-initiated invoice reconciliation uses existing Stripe and Supabase services. Larger usage may consume existing quotas.
 
 Production requires owner approval. Review the production schema and billing implementation independently, verify checkout in a covered international market, rejection outside the coverage list, and Google publication, preserve existing subscriptions, and repeat acceptance using the intended production OAuth configuration. The beta commercial code hard-pins Sandbox. Beta migration and rollback instructions are in V2_DATABASE_MIGRATIONS.md.
+
+## Quick-backup follow-up
+The conditional sidebar shortcut change is separately tracked in V2_QA_RESULTS.md. Existing feature acceptance evidence does not constitute a pass for the new shortcut. Real-device local-folder permission and Google provider shortcut checks remain required before production approval.

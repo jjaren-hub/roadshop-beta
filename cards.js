@@ -142,6 +142,82 @@
     group.append(heading,links);
     parent.append(group);
   }
+  function installBackupShortcuts(group,sidebar){
+    const B=EarnKeepBackup,D=EarnKeepDrive;
+    function iconButton(label,title,paths){
+      const button=make('button','ek-quick-backup');button.type='button';button.hidden=true;button.setAttribute('aria-label',label);button.title=title;
+      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','22');svg.setAttribute('height','22');svg.setAttribute('aria-hidden','true');
+      for(const [d,fill] of paths){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill',fill);svg.append(path)}
+      button.append(svg);return button;
+    }
+    const drive=iconButton('Quick Google Drive backup','Back up to Google Drive',[
+      ['M8.2 2h7.6L24 16h-7.6z','#fbbc04'],['M8.2 2 0 16l3.8 6.5 12-20.5z','#34a853'],['M0 16h24l-3.8 6.5H3.8z','#4285f4']]);
+    const folder=iconButton('Quick local folder backup','Back up to local folder',[
+      ['M2 4h7l2 3h11v13H2z','currentColor'],['M11 9h2v5h3l-4 4-4-4h3z','var(--ek-surface)']]);
+    const live=make('p','ek-quick-status');live.hidden=true;live.setAttribute('role','status');live.setAttribute('aria-live','polite');sidebar.insertBefore(live,sidebar.querySelector('.ek-side-panel'));
+    group.append(drive,folder);
+    let owner='',cfg=null,ready=false,run=false,generation=0;
+    const say=message=>{live.hidden=!message;live.textContent=message};
+    function render(){drive.hidden=!owner||!B.drivePrefs(owner).enabled;folder.hidden=!owner||!cfg?.enabled||!cfg.directory||!navigator.locks;group.hidden=drive.hidden&&folder.hidden;drive.disabled=folder.disabled=run;}
+    async function refresh(){
+      if(!sidebar.isConnected)return;
+      const rev=++generation;
+      try{
+        const user=await DeviceSession.user();if(rev!==generation||!sidebar.isConnected)return;
+        if(owner!==user?.id){if(owner)D.clear();owner=user?.id||'';cfg=null;}
+        if(!owner){render();return}
+        const current=owner;let settings=null;try{settings=await B.config(current)}catch{}
+        if(rev!==generation||owner!==current)return;
+        cfg=settings;render();
+        if(B.drivePrefs(owner).enabled&&!ready){try{await D.load();if(owner===current)ready=true}catch{if(owner===current)say('Google sign-in unavailable. Tap backup to retry.')}}
+      }catch{if(rev===generation){owner='';cfg=null;D.clear();render()}}
+    }
+    function passwordFor(pref){
+      if(pref.encrypted===false)return Promise.resolve('');
+      return new Promise(resolve=>{
+        const dialog=make('dialog','ek-quick-dialog');
+        const form=make('form');const title=make('h2','','Google Drive backup');
+        const note=make('p','',pref.encrypted?'Enter your backup password. It is not saved.':'Choose whether to password-protect this backup. The password is not saved.');
+        const label=make('label','','Backup password (12+ characters)');const pass=make('input');pass.type='password';pass.autocomplete='new-password';pass.minLength=12;pass.maxLength=256;pass.required=true;label.append(pass);
+        const confirmLabel=make('label','','Repeat password');const repeat=make('input');repeat.type='password';repeat.autocomplete='new-password';repeat.required=true;confirmLabel.append(repeat);
+        const error=make('p');error.setAttribute('role','alert');const submit=make('button','','Back up encrypted');submit.type='submit';
+        const cancel=make('button','','Cancel');cancel.type='button';
+        let settled=false;const finish=value=>{if(settled)return;settled=true;pass.value=repeat.value='';dialog.close();dialog.remove();resolve(value)};
+        form.append(title,note,label,confirmLabel,error,submit);
+        if(pref.encrypted!==true){const plain=make('button','','Back up without password');plain.type='button';plain.onclick=()=>finish('');form.append(plain)}
+        form.append(cancel);form.onsubmit=e=>{e.preventDefault();if(pass.value!==repeat.value){error.textContent='Passwords do not match.';return}finish(pass.value)};
+        cancel.onclick=()=>finish(null);dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null)});
+        dialog.append(form);document.body.append(dialog);dialog.showModal();
+      });
+    }
+    async function quick(kind){
+      if(run||!owner)return;const id=owner,settings=cfg,pref=B.drivePrefs(id);
+      if((kind==='drive'&&!pref.enabled)||(kind==='folder'&&!settings?.enabled))return;
+      run=true;render();
+      try{
+        if(kind==='drive'){
+          if(navigator.onLine===false)throw Error('Connect to the internet to back up to Google Drive.');
+          if(!ready&&!window.google?.accounts?.oauth2){await D.load();ready=true;say('Google sign-in loaded. Tap backup again to reconnect.');return}
+          if(!D.connected(id)){say('Reconnect Google Drive to continue…');await D.connect(id)}
+          if((await DeviceSession.user())?.id!==id||!B.drivePrefs(id).enabled)throw Error('Account or backup settings changed.');
+          const pass=await passwordFor(B.drivePrefs(id));if(pass===null){say('Backup canceled.');return}
+          await D.backup(id,pass,say,true);say('Google Drive backup uploaded and verified.');
+        }else{
+          const dir=settings.directory;
+          if(await dir.queryPermission({mode:'readwrite'})!=='granted'&&await dir.requestPermission({mode:'readwrite'})!=='granted')throw Error('Folder permission denied. Reconnect the folder in Backup & Recovery.');
+          await B.folderNow(id,dir,say);say('Local folder backup written and verified.');
+        }
+        window.dispatchEvent(new Event('earnkeep-quick-backup-complete'));
+      }catch(e){say(e.message||'Backup failed. No success recorded.')}
+      finally{run=false;render();refresh()}
+    }
+    drive.onclick=()=>quick('drive');folder.onclick=()=>quick('folder');
+    window.addEventListener('earnkeep-backup-settings',e=>{if(!sidebar.isConnected)return;if(e.detail?.owner===owner&&e.detail.kind==='folder')cfg=e.detail.config;render();refresh()});
+    window.addEventListener('storage',e=>{if(!sidebar.isConnected)return;if(!e.key||e.key===DeviceSession.authKey||e.key.startsWith('earnkeep-backup:')){if(!e.key||e.key===DeviceSession.authKey){owner='';cfg=null;D.clear()}render();refresh()}});
+    window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+    window.cloudClient?.auth.onAuthStateChange((event,session)=>{if(!sidebar.isConnected)return;if(event==='SIGNED_OUT'||session&&owner&&session.user.id!==owner){owner='';cfg=null;D.clear();render()}setTimeout(refresh,0)});
+    queueMicrotask(refresh);
+  }
   function build(){
     if(document.body.hasAttribute('data-auth-pending'))return;
     if(route==='account' && document.getElementById('member')?.hidden){
@@ -160,7 +236,9 @@
     const toggle=make('button','ek-side-toggle','☰ Menu');toggle.type='button';
     toggle.setAttribute('aria-controls','ek-side-panel');toggle.setAttribute('aria-expanded','false');
     const panel=make('div','ek-side-panel');panel.id='ek-side-panel';panel.setAttribute('role','navigation');panel.setAttribute('aria-label','Main navigation');
-    top.append(brand,toggle);side.append(top,panel);
+    const shortcuts=make('div','ek-side-backups');shortcuts.hidden=true;
+    top.append(brand,shortcuts,toggle);side.append(top,panel);
+    if(typeof EarnKeepBackup!=='undefined'&&typeof DeviceSession!=='undefined'&&typeof EarnKeepDrive!=='undefined')installBackupShortcuts(shortcuts,side);
     const guide=make('a','ek-side-link ek-side-guide','User Guide');
     guide.href='user-guide.html';guide.target='_blank';guide.rel='noopener noreferrer';
     guide.setAttribute('aria-label','User Guide (opens in a new tab)');

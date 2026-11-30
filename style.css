@@ -387,3 +387,18 @@ html .ek-side-guide{justify-content:space-between;gap:12px;margin:4px 0 10px;bor
 
 .ledger-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.65rem; margin-block:.75rem; }
 .ledger-filters label { min-width:0; }
+
+/* Independently enabled backup shortcuts in shared navigation. */
+.ek-side-backups{display:flex;align-items:center;gap:4px;margin-left:auto;flex-shrink:0}
+.ek-side-backups[hidden],.ek-quick-backup[hidden],.ek-quick-status[hidden]{display:none!important}
+html .ek-quick-backup{min-width:44px;min-height:44px;padding:4px;font-size:20px;line-height:1}
+.ek-quick-status{padding:4px 12px;margin:0;color:var(--ek-text);font-size:12px;overflow-wrap:anywhere}
+.ek-quick-dialog{max-width:min(90vw,420px);background:var(--ek-surface);color:var(--ek-text);border:1px solid var(--ek-line);border-radius:10px;padding:16px}
+.ek-quick-dialog form{display:grid;gap:10px}
+.ek-quick-dialog input{width:100%}
+@media(max-width:450px){.ek-side-top{gap:4px;padding:8px}.ek-side-brand img{width:28px;height:28px}html .ek-side-brand{gap:4px;font-size:17px}html .ek-side-toggle{padding:6px;white-space:nowrap}}
+@media(max-width:330px){html .ek-side-brand{font-size:14px}.ek-side-brand img{width:24px;height:24px}}
+
+.ek-quick-backup svg{display:block;margin:auto;flex-shrink:0}
+.ek-side-top:has(.ek-side-backups:not([hidden])){gap:4px;padding:8px}
+@media(min-width:900px){.ek-side-top:has(.ek-side-backups:not([hidden])) .ek-side-brand{font-size:17px;gap:4px}.ek-side-top:has(.ek-side-backups:not([hidden])) .ek-side-brand img{width:26px;height:26px}}
