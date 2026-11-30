@@ -121,8 +121,8 @@ function ledger(){
  control('From',start,v=>{start=v;period='custom'},null,'date');control('Through',end,v=>{end=v;period='custom'},null,'date');
  control('Search',search,v=>search=v);
  control('Classification',filter,v=>filter=v,[['','All classifications'],['all-expenses','All expenses'],...classes]);
- const categories=[...new Set(source.flatMap(r=>F.lines(r).map(l=>l.category)))].sort();
- control('Category',category,v=>category=v,[['','All categories'],...categories]);
+ const categoryOptions=ledgerCategoryOptions(trade(),source.flatMap(r=>F.lines(r).map(l=>l.category)));
+ control('Category',category,v=>category=v,[['','All categories'],...categoryOptions]);
  control('Minimum signed amount',minAmount,v=>minAmount=v);
  control('Maximum signed amount',maxAmount,v=>maxAmount=v);
  control('Sort',sort,v=>sort=v,['date','amount','description','category'].flatMap(k=>['asc','desc'].map(d=>[k+'-'+d,k+' '+(d==='asc'?'ascending':'descending')])));

@@ -228,6 +228,11 @@ try {
   await label('Minimum signed amount').fill('42.18');await label('Minimum signed amount').press('Tab');
   await expectText(text('No matches. Change or clear the filters.'),'empty filtered ledger');
   await press('Clear all filters');check(await snapshot(),preFilter,'filtering preserves the original records');
+  const standardCats=await label('Category').locator('option').allTextContents();
+  for(const name of ['Detention','Layover','TONU','Fictional subscription expense'])check(standardCats.includes(name),true,'available category '+name);
+  await label('Category').selectOption('TONU');
+  await expectText(text('No matches. Change or clear the filters.'),'standard category with no recorded transaction');
+  await press('Clear all filters');check(await snapshot(),preFilter,'standard category filter preserves books');
   await go('backup.html');
   let driveFile='',broken=false,quickUploads=0;
   await context.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'text/javascript',body:"window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:c=>({requestAccessToken:()=>c.callback({access_token:'simulated',expires_in:3600})}),revoke:(_,cb)=>cb({successful:true})}}}"}));

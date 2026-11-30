@@ -47,4 +47,8 @@ const first=drive.backup(owner,'test-password-123',()=>{},true);
 await assert.rejects(drive.backup(owner,'',()=>{},true),/already running/);checks++;
 releaseUpload();await first;equal(encodedPassword,'test-password-123');equal(verifiedPassword,'test-password-123');
 await drive.disconnect();
+run(fs.readFileSync('core/occupations.js','utf8'));
+equal(run("['Detention','Layover','TONU'].every(x=>ledgerCategoryOptions('Trucking').includes(x))"),true);
+equal(run("ledgerCategoryOptions('Trucking',['Imported custom','Detention']).filter(x=>['Imported custom','Detention'].includes(x))"),['Detention','Imported custom']);
+equal(run("ledgerCategoryOptions('Mechanic').includes('TONU')"),false);
 console.log('PASS '+checks+' V2 assertions. Google transport and consent in this suite are simulated.');
