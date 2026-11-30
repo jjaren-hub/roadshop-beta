@@ -28,7 +28,7 @@ const EarnKeepDrive = (() => {
   }
   async function request(owner,url,options={}){
     if(!connected(owner))throw Error('Connect Google Drive again to continue.');
-    const response=await fetch(url,{...options,cache:'no-store',referrerPolicy:'no-referrer',headers:{...options.headers,Authorization:'Bearer '+token}});
+    const response=await fetch(url,{...options,signal:AbortSignal.timeout(180000),cache:'no-store',referrerPolicy:'no-referrer',headers:{...options.headers,Authorization:'Bearer '+token}});
     if(response.status===401){clear();throw Error('Google authorization expired or was revoked. Connect again.')}
     if(!response.ok)throw Error('Google Drive request failed ('+response.status+'). Retry after checking access and available storage.');
     return response;

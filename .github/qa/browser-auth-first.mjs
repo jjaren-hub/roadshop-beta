@@ -83,7 +83,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  // Opening settings must not hijack a later plain Dashboard link.
  await businessSettings();
  await page.getByRole('heading',{name:'Business profile',exact:true}).waitFor();
- assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].step,1);
+ assert.equal(await page.evaluate(()=>state.step),1);
  await page.getByRole('link',{name:'Open ledger',exact:true}).click();
  await page.getByRole('link',{name:'Dashboard',exact:true}).click();
  await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();
@@ -98,7 +98,9 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await page.getByRole('heading',{name:'Profit & loss',exact:true}).waitFor();
    const tabs=page.getByRole('navigation',{name:'Business navigation'});
    assert.equal(await tabs.locator('button, a').count(),2);
-   await page.getByRole('button',{name:'Settings & backup',exact:true}).click();await page.getByRole('heading',{name:'Settings & backup',exact:true}).waitFor();await tabs.getByRole('button',{name:'Ledger',exact:true}).click();
+   const menu=page.locator('.ek-side-toggle');if(await menu.isVisible())await menu.click();
+   const settingsLink=page.getByRole('link',{name:'App settings',exact:true});if(!await settingsLink.isVisible())await page.getByRole('button',{name:'Settings',exact:true}).click();
+   await settingsLink.click();await page.getByRole('heading',{name:'Settings & backup',exact:true}).waitFor();await tabs.getByRole('button',{name:'Ledger',exact:true}).click();
    await tabs.getByRole('link',{name:'Quotes',exact:true}).click();await page.getByRole('heading',{name:'Mechanic quotes',exact:true}).waitFor();assert.equal(await tabs.getByRole('link',{name:'Quotes',exact:true}).getAttribute('aria-current'),'page');
    for(const route of ['workspace.html','mechanic.html','finance.html','reports.html','insights.html','tax-planning.html']){
      await page.goto(root+route);await tabs.waitFor();assert.equal(await tabs.locator('a').count(),2);assert.equal(await tabs.getByRole('link',{name:'Ledger',exact:true}).getAttribute('href'),'ledger.html?ledger');assert.equal(await tabs.getByRole('link',{name:'Quotes',exact:true}).getAttribute('href'),'quotes.html');

@@ -79,8 +79,8 @@
     $('businesses').replaceChildren();$('archived-businesses').replaceChildren();$('archive-section').hidden=true;
     $('start-setup').hidden=true;$('create').hidden=true;$('local-disclosure').hidden=true;
     if (!user){sessionStorage.removeItem(selection);if($('notice').textContent==='Checking your sign-in…')say('');return;}
-    const pending=sessionStorage.getItem(campaignKey);
-    if(pending&&navigator.onLine!==false&&!recoveryCallback){const result=await api.rpc('v2_campaign_claim',{p_code:pending});if(!result.error)sessionStorage.removeItem(campaignKey);if(version!==displayVersion)return;}
+    const pending=sessionStorage.getItem('earnkeep-campaign-signup-window');
+    if(pending&&navigator.onLine!==false&&!recoveryCallback){const result=await api.rpc('v2_campaign_finish',{p_ticket:pending});if(!result.error){sessionStorage.removeItem(campaignKey);sessionStorage.removeItem('earnkeep-campaign-signup-window')};if(version!==displayVersion)return;}
     if(!recoveryCallback&&!switchMode&&navigator.onLine!==false&&subscriptionIntent()){openingSubscription=true;try{sessionStorage.removeItem(subscriptionKey)}catch{}location.replace('subscribe.html');return;}
     $('account-title').textContent=recoveryCallback?'Reset your password':'Your account';
     if($('notice').textContent==='Checking your sign-in…')say('');
@@ -145,14 +145,19 @@
       if(query.has('subscribe')||query.has('signup'))sessionStorage.setItem(subscriptionKey,'1');
       else sessionStorage.removeItem(subscriptionKey);
     }catch{}
-    if(normalized(campaignInput.value))sessionStorage.setItem(campaignKey,normalized(campaignInput.value));
+    sessionStorage.removeItem('earnkeep-campaign-signup-window');
+    if(normalized(campaignInput.value)){
+      const result=await api.rpc('v2_campaign_begin',{p_code:normalized(campaignInput.value)});
+      if(result.error)throw Error('Campaign registration is unavailable. Please retry.');
+      if(result.data)sessionStorage.setItem('earnkeep-campaign-signup-window',result.data);
+    }
     check(await auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect}}));
   });
   for(const id of ['resend','reset']) $(id).onclick=run(async()=>{
     if(!$('email').reportValidity())return;
     const email=$('email').value.trim();
     check(id==='reset' ? await auth.resetPasswordForEmail(email,{redirectTo:redirect+'?flow=recovery'}) :
-      await auth.resend({type:'signup',email,options:{emailRedirectTo:redirect,data:{earnkeep_campaign:normalized(campaignInput.value)}}}));
+      await auth.resend({type:'signup',email,options:{emailRedirectTo:redirect}}));
     say('Check your email for the requested link.');
   });
   $('change').onsubmit=run(async()=>{

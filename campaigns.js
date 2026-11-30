@@ -20,10 +20,12 @@ const CampaignManager=(()=>{
    code=field(form,'Unique code'),start=field(form,'Starts (local time)','','datetime-local'),
    end=field(form,'Expires (local time)','','datetime-local'),cap=field(form,'Maximum redemptions','100','number'),
    days=field(form,'Trial days for eligible new subscribers (7–30)','7','number'),coupon=field(form,'Stripe Sandbox coupon ID (optional with standard trial)');
-   btn(form,'Create inactive campaign',async()=>{
-     await request('create',{name:name.value,description:desc.value,code:code.value,starts:new Date(start.value).toISOString(),ends:new Date(end.value).toISOString(),capacity:Number(cap.value),trial_days:Number(days.value),stripe_coupon:coupon.value.trim()});
-     await open(root,ui);say('Campaign created.');
+   let editing=null;
+   const submit=btn(form,'Create inactive campaign',async()=>{
+     await request(editing?'edit':'create',{id:editing,name:name.value,description:desc.value,code:code.value,starts:new Date(start.value).toISOString(),ends:new Date(end.value).toISOString(),capacity:Number(cap.value),trial_days:Number(days.value),stripe_coupon:coupon.value.trim()});
+     await open(root,ui);say('Campaign saved.');
    });
+   btn(form,'Reset form',()=>open(root,ui));
    for(const c of rows){
      const row=el(root,'section');row.className='card';el(row,'h3',c.name);el(row,'p',c.description);
      const url=new URL('account.html',location.href);url.search=new URLSearchParams({signup:'1',campaign:c.code});
@@ -35,6 +37,11 @@ const CampaignManager=(()=>{
      metric(row,'Revenue','Unavailable from settled amount records');metric(row,'Promotional trial',c.trial_days+' days');
      if(c.stripe_coupon)metric(row,'Stripe coupon',c.stripe_coupon);metric(row,'Code',c.code);el(row,'p',url.href);btn(row,'Copy link',()=>navigator.clipboard.writeText(url.href));btn(row,'Copy code',()=>navigator.clipboard.writeText(c.code));
      const canvas=qr(url.href);row.append(canvas);btn(row,'Download QR code',()=>{const a=document.createElement('a');a.href=canvas.toDataURL();a.download=c.code+'.png';a.click()});
+     btn(row,'Edit campaign',()=>{
+       const local=s=>{const d=new Date(s);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+       editing=c.id;code.value=c.code;code.disabled=true;name.value=c.name;desc.value=c.description;start.value=local(c.starts);end.value=local(c.ends);
+       cap.value=c.capacity;days.value=c.trial_days;coupon.value=c.stripe_coupon||'';submit.textContent='Save campaign changes';name.focus();
+     });
      btn(row,c.active?'Deactivate':'Activate',async()=>{await request('toggle',{id:c.id,active:!c.active});await open(root,ui)});
    }
  }

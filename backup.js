@@ -1,7 +1,7 @@
 'use strict';(async()=>{
  const B=EarnKeepBackup,root=document.getElementById('backup-view'),status=document.getElementById('backup-status');let owner,busy=false;
  const el=(p,t,s)=>{const x=document.createElement(t);if(s!==undefined)x.textContent=s;p.append(x);return x},say=s=>status.textContent=s,card=s=>{const p=el(root,'section');p.className='card';el(p,'h2',s);return p},field=(p,l,type)=>{const x=el(el(p,'label',l),'input');x.type=type;if(type==='password')x.autocomplete='new-password';if(type==='file')x.accept='.json,application/json';return x};
- function button(p,s,fn,report=say){const x=el(p,'button',s);x.type='button';x.onclick=async()=>{if(busy)return;busy=true;x.disabled=true;try{await fn()}catch(e){report(e.message||'Operation failed. No success recorded.')}finally{busy=false;x.disabled=false}};return x}
+ function button(p,s,fn,report=say){const x=el(p,'button',s);x.type='button';x.onclick=async()=>{if(busy)return;busy=true;x.disabled=true;try{await fn()}catch(e){if(x.closest('[data-drive-connected]')&&!EarnKeepDrive.connected(owner))await show();report(e.message||'Operation failed. No success recorded.')}finally{busy=false;x.disabled=false}};return x}
  async function writable(){const u=await current();await LocalBooks.requireWrite(owner);
   if(window.RoadCommercial?.enrolled(u)){const status=await RoadCommercial.load();const sub=status.subscription;
    if(sub?.status!=='none'&&!RoadCommercial.paidAccess(sub)&&!(Date.parse(status.promo?.until_at)>Date.now()))throw Error(RoadCommercial.readOnly)}
@@ -63,6 +63,7 @@
    connect.disabled=true;
    button(drive,'Enable Google sign-in',async()=>{await D.load();connect.disabled=false;say('Choose Connect Google Drive to select your account.')});
  }else{
+   drive.dataset.driveConnected='true';
    button(drive,'Back up to Google Drive',async()=>{await current();if(pass.value!==again.value)throw Error('Passwords do not match.');
      const password=pass.value,payload=await B.snapshot(owner),text=await B.encode(payload,password);await current();
      const file=await D.upload(owner,B.filename(payload),text);await current();

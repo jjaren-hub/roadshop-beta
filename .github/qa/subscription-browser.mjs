@@ -219,6 +219,44 @@ try {
   await label('Amount ($)').fill('42.17');
   await press('Save confirmed transaction');
   await expectText(button(page,'Fictional subscription expense · $42.17'),'trial can save');
+  const preFilter=await snapshot();
+  await label('Date range').selectOption('all');await label('Minimum signed amount').fill('42.17');await label('Minimum signed amount').press('Tab');
+  await label('Classification').selectOption('all-expenses');await label('Category').selectOption('Fictional subscription expense');
+  await expectText(text(/Filtered totals · 1 transactions · Income .*0.00 · Expenses .*42.17 · Net profit/),'combined ledger totals');
+  const filteredCSV=await downloaded(page,()=>press('Export filtered CSV'));
+  check(filteredCSV.toString().includes('42.17'),true,'filtered CSV matches fixture');
+  await label('Minimum signed amount').fill('42.18');await label('Minimum signed amount').press('Tab');
+  await expectText(text('No matches. Change or clear the filters.'),'empty filtered ledger');
+  await press('Clear all filters');check(await snapshot(),preFilter,'filtering preserves the original records');
+  await go('backup.html');
+  let driveFile='',broken=false;
+  await context.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'text/javascript',body:"window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:c=>({requestAccessToken:()=>c.callback({access_token:'simulated',expires_in:3600})}),revoke:(_,cb)=>cb({successful:true})}}}"}));
+  await context.route('https://www.googleapis.com/**',async route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    const headers={'Access-Control-Allow-Origin':new URL(root).origin,'Access-Control-Allow-Methods':'GET,POST,PUT,OPTIONS','Access-Control-Allow-Headers':'*','Access-Control-Expose-Headers':'Location'};
+    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    if(req.method()==='POST')return route.fulfill({status:200,headers:{...headers,Location:'https://www.googleapis.com/upload/fixture'},body:''});
+    if(req.method()==='PUT'){driveFile=req.postData();return route.fulfill({headers,json:{id:'fixture',size:driveFile.length}})}
+    if(path.endsWith('/fixture'))return route.fulfill({headers,body:broken?'{}':driveFile});
+    return route.fulfill({headers,json:{files:[{id:'fixture',name:'QA.json',size:driveFile.length,createdTime:new Date().toISOString()}]}});
+  });
+  await press('Enable Google sign-in');await press('Connect Google Drive');await press('Back up to Google Drive');
+  await expectText(text('Drive backup uploaded and verified.'),'simulated Drive readback');
+  await press('View available backups');await expectText(text(/QA.json/),'compatible Drive list');
+  const beforeDriveRestore=await snapshot();broken=true;await press('Preview and restore');
+  await expectText(text(/Unsupported backup version/),'corrupt Drive download rejected');check(await snapshot(),beforeDriveRestore,'corrupt backup preserved books');
+  broken=false;await label('Replace matching business books from a verified backup').check();confirm();await press('Preview and restore');
+  await expectText(text(/Business books restored/),'same-account transactional replacement');
+  check((await snapshot())[0].books,beforeDriveRestore[0].books,'restored books byte-equivalent');
+  const atomic=await page.evaluate(async owner=>{
+    const expected=await LocalBooks.list(owner),base=expected[0];
+    const incoming={...base,id:'another-business'};
+    try{await LocalBooks.replaceMatching(owner,[base,incoming],expected);return false}catch{}
+    const after=await LocalBooks.list(owner);
+    try{await LocalBooks.replaceMatching(owner,[base],expected.map(w=>({...w,revision:w.revision+1})));return false}catch{}
+    return JSON.stringify(after)===JSON.stringify(expected)&&JSON.stringify(await LocalBooks.list(owner))===JSON.stringify(expected);
+  },id);check(atomic,true,'duplicate and stale restore roll back');
+  await press('Disconnect Google Drive');await expectText(text('Google Drive disconnected.'),'simulated revocation');
   await go('reports.html');
   const setup=await page.evaluate(async owner=>{
     const [fleet]=await LocalBooks.list(owner),p=fleet.books[Planning.key],today=Q.today();
