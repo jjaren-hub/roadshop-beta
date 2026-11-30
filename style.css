@@ -349,3 +349,7 @@ html .ek-side-link[aria-current=page]{background:var(--ek-accent);color:var(--ek
   .ek-sidebar{display:none!important}
   body.ek-sidebar-layout{padding-left:0!important}
 }
+
+/* Hide only redundant controls when the sidebar offers the same route. */
+html body.ek-business-settings-in-sidebar .ek-business-settings-fallback{display:none!important}
+html body.ek-sidebar-layout #account{display:none!important}
