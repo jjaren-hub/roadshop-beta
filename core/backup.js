@@ -9,7 +9,10 @@ const EarnKeepBackup=(()=>{
  const stamp=s=>typeof s==='string'&&Number.isFinite(Date.parse(s))&&Date.parse(s)<=Date.now()+60000;
  const key=(owner,k)=>'earnkeep-backup:'+owner+':'+k;
  const read=(owner,k)=>{try{return JSON.parse(localStorage.getItem(key(owner,k))||'null')}catch{return null}};
- const write=(owner,k,v)=>localStorage.setItem(key(owner,k),JSON.stringify(v));
+ const notify=()=>window.dispatchEvent(new Event('earnkeep-backup-settings'));
+ const write=(owner,k,v)=>{localStorage.setItem(key(owner,k),JSON.stringify(v));if(k==='drivePrefs'||k==='folderRevision')notify();};
+ const drivePrefs=owner=>read(owner,'drivePrefs')||{enabled:false,encrypted:null};
+ function setDrivePrefs(owner,patch){const next={...drivePrefs(owner),...patch};write(owner,'drivePrefs',next);return next;}
  function validPayload(p,owner){
   if(!p||p.version!==version||p.owner!==owner||!stamp(p.createdAt)||!Array.isArray(p.workspaces)||p.workspaces.length>1000)throw Error('Backup belongs to another account or uses an unsupported format.');
   const ids=new Set();for(const w of p.workspaces){if(!w||typeof w.id!=='string'||!w.id||w.id.length>100||ids.has(w.id)||typeof w.name!=='string'||!w.name.trim()||w.name.length>200||w.owner_id!==owner||!Number.isSafeInteger(w.revision)||w.revision<0)throw Error('Invalid business record in backup.');ids.add(w.id);BookStore.checkBooks(w.books)}
@@ -46,21 +49,36 @@ const EarnKeepBackup=(()=>{
  function age(owner,now=Date.now()){const last=read(owner,'last');let first=read(owner,'first');if(!stamp(first)){first=new Date(now).toISOString();try{write(owner,'first',first)}catch{/* backup downloads remain available even when localStorage is full */}}const base=stamp(last?.date)?last.date:first;return {last:stamp(last?.date)?last.date:null,days:Math.max(0,Math.floor((now-Date.parse(base))/day))}}
  function filename(p){return 'earnkeep-backup-'+p.createdAt.replace(/[:.]/g,'-')+'-'+crypto.randomUUID().slice(0,8)+'.json'}
  let dbPromise;function configDB(){if(!dbPromise)dbPromise=new Promise((res,rej)=>{const q=indexedDB.open('earnkeep-backup-settings-v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('config');q.onsuccess=()=>res(q.result);q.onerror=()=>{dbPromise=null;rej(q.error)};q.onblocked=()=>{dbPromise=null;rej(Error('Backup settings unavailable'))}});return dbPromise}
- async function config(owner,value){const db=await configDB();return new Promise((res,rej)=>{const t=db.transaction('config',value===undefined?'readonly':'readwrite'),o=t.objectStore('config');let q=value===undefined?o.get(owner):value===null?o.delete(owner):o.put(value,owner);t.oncomplete=()=>res(q.result);t.onabort=()=>rej(t.error);})}
+ async function config(owner,value){const db=await configDB();return new Promise((res,rej)=>{const t=db.transaction('config',value===undefined?'readonly':'readwrite'),o=t.objectStore('config');let q=value===undefined?o.get(owner):value===null?o.delete(owner):o.put(value,owner);t.oncomplete=()=>{if(value!==undefined){try{write(owner,'folderRevision',Date.now())}catch{notify()}}res(q.result)};t.onabort=()=>rej(t.error);})}
  async function writeExternal(owner,dir,p,pass=''){
   const text=await encode(p,pass),name=filename(p),file=await dir.getFileHandle(name,{create:true}),writer=await file.createWritable();
   try{await writer.write(text);await writer.close()}catch(e){try{await writer.abort()}catch{}throw e}
   const reread=await (await file.getFile()).text();if(await digest(reread)!==await digest(text))throw Error('External file did not match the backup. No success recorded.');
   await verify(reread,owner,pass);return name;
  }
+ async function folderNow(owner,dir,progress=()=>{}){
+  if(!navigator.locks)throw Error('Folder backups are not supported in this browser.');
+  if((await DeviceSession.user())?.id!==owner)throw Error('Account changed. Sign in again.');
+  return navigator.locks.request('earnkeep-backup:'+owner,{ifAvailable:true},async lock=>{
+   if(!lock)throw Error('A backup is already running.');
+   const c=await config(owner);
+   if(!c?.enabled||!c.directory)throw Error('Folder backup is disabled.');
+   if(dir&&dir!==c.directory&&!(await dir.isSameEntry(c.directory)))throw Error('Backup folder changed. Try again.');
+   if(await c.directory.queryPermission({mode:'readwrite'})!=='granted')throw Error('Reconnect the folder in Backup & Recovery.');
+   if((await DeviceSession.user())?.id!==owner)throw Error('Account changed. Sign in again.');
+   progress('Preparing folder backup…');const p=await snapshot(owner);
+   if((await DeviceSession.user())?.id!==owner)throw Error('Account changed. Sign in again.');
+   progress('Writing and verifying folder backup…');return writeExternal(owner,c.directory,p);
+  });
+ }
  async function auto(owner){
   if(!navigator.locks||document.hidden)return false;
   return navigator.locks.request('earnkeep-backup:'+owner,{ifAvailable:true},async lock=>{if(!lock)return false;if((await DeviceSession.user())?.id!==owner)return false;const c=await config(owner);if(!c?.directory||c.enabled!==true)return false;const last=read(owner,'last');if(stamp(last?.date)&&Date.now()-Date.parse(last.date)<day)return false;if(await c.directory.queryPermission({mode:'readwrite'})!=='granted')return false;const p=await snapshot(owner);if(!p.workspaces.length&&!p.vault)return false;await writeExternal(owner,c.directory,p);return true;});
  }
- function clearMeta(owner){for(const k of ['last','first','disclosure'])localStorage.removeItem(key(owner,k));}
+ function clearMeta(owner){for(const k of ['last','first','disclosure','drivePrefs','driveLast'])localStorage.removeItem(key(owner,k));notify();}
  async function persistent(){if(!navigator.storage?.persist)return false;return await navigator.storage.persisted?.()||await navigator.storage.persist()}
  function reminder(owner,parent){parent.querySelector('#earnkeep-backup-reminder')?.remove();const a=age(owner);if(a.days<3)return;const box=document.createElement('p');box.id='earnkeep-backup-reminder';box.className=a.days>=7?'card tax-warning':'card';box.setAttribute('role',a.days>=7?'alert':'status');box.textContent=(a.days>=7?'WARNING: ':'Backup reminder: ')+(a.last?'No verified external backup for '+a.days+' days. ':'No verified external backup yet. ');const link=document.createElement('a');link.href='backup.html';link.textContent='Backup & Recovery';box.append(link);parent.prepend(box)}
  let attached;
  function attach(owner,parent){if(attached===owner)return;attached=owner;const tick=async()=>{if(document.hidden)return;try{if((await DeviceSession.user())?.id!==owner)return;reminder(owner,parent);if(await auto(owner))reminder(owner,parent)}catch{try{reminder(owner,parent)}catch{}}};tick();window.addEventListener('focus',tick);document.addEventListener('visibilitychange',tick);setInterval(tick,3600000);}
- return {snapshot,legacySnapshot,encode,decode,verify,contentHash,age,filename,config,writeExternal,auto,clearMeta,persistent,reminder,attach,read,write,maxBytes};
+ return {snapshot,legacySnapshot,encode,decode,verify,contentHash,age,filename,config,writeExternal,folderNow,auto,clearMeta,persistent,reminder,attach,read,write,drivePrefs,setDrivePrefs,maxBytes};
 })();

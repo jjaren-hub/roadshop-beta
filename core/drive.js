@@ -58,5 +58,33 @@ const EarnKeepDrive = (() => {
       if(bytes>EarnKeepBackup.maxBytes){await reader.cancel();throw Error('Backup exceeds the supported size.')}chunks.push(value)}
     return new Blob(chunks).text();
   }
-  return {load,connect,connected,disconnect,clear,list,upload,read};
+  let backingUp=false;
+  async function backup(owner,password='',progress=()=>{},requireEnabled=false){
+    if(backingUp)throw Error('A Google Drive backup is already running.');
+    backingUp=true;
+    const check=async()=>{
+      if((await DeviceSession.user())?.id!==owner)throw Error('Account changed. Sign in again.');
+      if(requireEnabled&&!EarnKeepBackup.drivePrefs(owner).enabled)throw Error('Google Drive backups are disabled.');
+      if(!connected(owner))throw Error('Connect Google Drive again to continue.');
+    };
+    const perform=async()=>{
+      await check();const B=EarnKeepBackup;
+      progress('Preparing Google Drive backup…');
+      const payload=await B.snapshot(owner),text=await B.encode(payload,password);
+      await check();progress('Uploading to Google Drive…');
+      const file=await upload(owner,B.filename(payload),text);
+      await check();progress('Verifying Google Drive backup…');
+      const saved=await read(owner,file.id);
+      if(saved!==text)throw Error('Google Drive readback differed. Retry backup.');
+      await check();await B.verify(saved,owner,password);
+      B.write(owner,'driveLast',{at:Date.now(),size:new Blob([saved]).size});
+      if(B.drivePrefs(owner).enabled)B.setDrivePrefs(owner,{encrypted:Boolean(password)});
+      return file;
+    };
+    try{
+      if(typeof navigator!=='undefined'&&navigator.locks)return await navigator.locks.request('earnkeep-drive-backup:'+owner,{ifAvailable:true},lock=>{if(!lock)throw Error('A Google Drive backup is already running.');return perform()});
+      return await perform();
+    }finally{backingUp=false}
+  }
+  return {load,connect,connected,disconnect,clear,list,upload,read,backup};
 })();
