@@ -100,3 +100,66 @@
     }
   }, true);
 })();
+
+/* Shared beta navigation: presentation only, never changes authorization. */
+(() => {
+  const route = location.pathname.split('/').pop().replace(/\.html$/, '');
+  const modules = new Set(['workspace','finance','trucking','mechanic','quotes','ledger','reports','insights','tax-planning']);
+  const service = new Set(['billing','support','backup','offline']);
+  if (!modules.has(route) && !service.has(route) && route !== 'account') return;
+  let side;
+  const make = (tag, cls, label) => { const e=document.createElement(tag); if(cls)e.className=cls; if(label)e.textContent=label; return e; };
+  function addGroup(parent, name, items) {
+    if(!items.length)return;
+    const group=make('div','ek-side-group');
+    group.append(make('p','ek-side-label',name));
+    for(const [label,href] of items){
+      const a=make('a','ek-side-link',label);a.href=href;
+      if(new URL(a.href).pathname.split('/').pop().replace(/\.html$/,'')===route)a.setAttribute('aria-current','page');
+      group.append(a);
+    }
+    parent.append(group);
+  }
+  function build(){
+    if(document.body.hasAttribute('data-auth-pending'))return;
+    if(route==='account' && document.getElementById('member')?.hidden){
+      if(side){side.remove();side=null;document.body.classList.remove('ek-sidebar-layout');}
+      return;
+    }
+    if(side)return;
+    const profile = (()=>{try{return JSON.parse(BookStore.getItem('roadshop-profile-v2')||'null')}catch{return null}})();
+    const ready=profile?.complete===true;
+    const flags=window.RoadCommercial?.status?.flags;
+    side=make('aside','ek-sidebar');
+    const top=make('div','ek-side-top');
+    const brand=make('a','ek-side-brand');brand.href='workspace.html?home=1';
+    const img=make('img');img.src='icon-192.png';img.alt='';img.width=32;img.height=32;
+    const word=make('span','','Earn');word.append(make('strong','','Keep'));brand.append(img,word);
+    const toggle=make('button','ek-side-toggle','☰ Menu');toggle.type='button';
+    toggle.setAttribute('aria-controls','ek-side-panel');toggle.setAttribute('aria-expanded','false');
+    const panel=make('div','ek-side-panel');panel.id='ek-side-panel';panel.setAttribute('role','navigation');panel.setAttribute('aria-label','Main navigation');
+    top.append(brand,toggle);side.append(top,panel);
+    const business=[['Overview','workspace.html?home=1']];
+    if(ready){
+      business.push(['Money & transactions','finance.html']);
+      if(profile.job==='truck')business.push(['Trucking','trucking.html']);
+      if(profile.job==='mechanic')business.push(['Mechanic workspace','mechanic.html'],['Quotes & invoices','quotes.html']);
+      if(flags?.reports!==false)business.push(['Reports','reports.html']);
+      business.push(['Insights','insights.html'],['Tax planning','tax-planning.html']);
+      if(flags?.offline!==false)business.push(['Offline entry','offline.html']);
+    }
+    addGroup(panel,'Business',business);
+    addGroup(panel,'Account',[['My account / businesses','account.html?switch=1'],['Subscription & billing','billing.html'],['Backups & recovery','backup.html'],['Customer support','support.html']]);
+    addGroup(panel,'Legal',[['Privacy Policy','privacy.html'],['Terms of Service','terms.html']]);
+    const close=()=>{side.classList.remove('ek-side-open');toggle.setAttribute('aria-expanded','false');toggle.textContent='☰ Menu';};
+    toggle.addEventListener('click',()=>{const open=side.classList.toggle('ek-side-open');toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'✕ Close':'☰ Menu';});
+    side.addEventListener('keydown',e=>{if(e.key==='Escape'&&side.classList.contains('ek-side-open')){close();toggle.focus();}});
+    panel.addEventListener('click',e=>{if(e.target.closest('a'))close();});
+    document.body.insertBefore(side,document.body.firstChild);
+    document.body.classList.add('ek-sidebar-layout');
+  }
+  new MutationObserver(build).observe(document.body,{attributes:true,attributeFilter:['data-auth-pending']});
+  const member=document.getElementById('member');
+  if(member)new MutationObserver(build).observe(member,{attributes:true,attributeFilter:['hidden']});
+  build();
+})();
