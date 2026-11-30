@@ -1,6 +1,12 @@
 --- a/roadshop-commercial/index.ts
 +++ b/roadshop-commercial/index.ts
-@@ -14,20 +14,14 @@
+@@ -1,4 +1,4 @@
+-import {body,user,db,rpc,first,admin,config,sub,stripe,snapshot,testEnabled,billingEligible,requireBillingBeta,app,hostedUrl,UUID,statusError,requireManaged,isolatedBeta,campaignRevenue} from '../shared.ts';
++import {body,user,db,rpc,first,admin,config,sub,stripe,snapshot,testEnabled,billingEligible,requireBillingBeta,app,hostedUrl,UUID,statusError,requireManaged,isolatedBeta} from '../shared.ts';
+ const allowed=new Set([new URL(app).origin]);
+ const features=['dashboard','finance','trucking','mechanic','scanner','reports','tax','offline','error'];
+ const clean=(s:unknown,max:number)=>typeof s==='string'?s.trim().slice(0,max):'';
+@@ -14,27 +14,20 @@
  }
  Deno.serve(async(req:Request)=>{const origin=req.headers.get('origin')||'',h:Record<string,string>={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'};if(allowed.has(origin))h['Access-Control-Allow-Origin']=origin;const reply=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:h});if(!isolatedBeta)return reply({error:'Billing environment unavailable'},503);if(origin&&!allowed.has(origin))return reply({error:'Origin denied'},403);if(req.method==='OPTIONS')return new Response(null,{status:204,headers:h});if(req.method!=='POST')return reply({error:'POST required'},405);
  try{const u=await user(req),b=JSON.parse(await body(req)),id=u.id,a=b.action;
@@ -23,6 +29,13 @@
  const session=await stripe('checkout/sessions',params,'rs-checkout-'+r.attempt);requireManaged(session,false);if(session.mode!=='subscription'||session.customer!==customer||session.status!=='open')throw Error('MANAGE_EXISTING');return reply({url:hostedUrl(session.url,'checkout.stripe.com')})}
  if(a==='refresh'||a==='portal'||a==='history'){requireBillingBeta(u,b.mode);const s=await sub(id);if(!s?.customer_id)return reply(a==='history'?{invoices:[]}:{subscription:subscriptionView(s)});if(a==='refresh'){await snapshot(id,s.customer_id);return reply({subscription:subscriptionView(await sub(id))})}if(a==='portal'){const x=await stripe('billing_portal/sessions',{customer:s.customer_id,return_url:new URL('billing.html',app).href});return reply({url:hostedUrl(x.url,'billing.stripe.com')})}const x=await stripe('invoices?customer='+encodeURIComponent(s.customer_id)+'&limit=50');return reply({invoices:x.data.map((i:any)=>({number:i.number,created:i.created,status:i.status,paid:i.amount_paid,due:i.amount_due,currency:i.currency})),more:!!x.has_more})}
  if(a==='activity'){if(!features.includes(b.feature))throw Error('INVALID_REQUEST');await rpc('rs_usage',{p_user:id,p_feature:b.feature});return reply({ok:true})}
+ if(a==='feedback'){const kind=b.kind,message=clean(b.message,3000),attachment=b.attachment||null;if(!['bug','feature','feedback','deletion'].includes(kind)||!message||attachment!==null)throw Error('INVALID_REQUEST');await rpc('rs_submit_feedback',{p_user:id,p_kind:kind,p_message:message,p_attachment:attachment});return reply({ok:true})}
+ if(a==='myFeedback')return reply({items:await db('rs_feedback?select=id,kind,message,status,created_at&user_id=eq.'+id+'&order=created_at.desc&limit=50')});
+ if(!await admin(id))throw Error('ADMIN_DENIED');
+-if(a==='campaignRevenue'){if(!UUID.test(b.campaign||''))throw Error('INVALID_REQUEST');return reply(await campaignRevenue(id,b.campaign))}
+ if(a==='adminOverview'){const metrics=await rpc('rs_admin_metrics',{p_actor:id}),c=await config();return reply({metrics,settings:{trialEnabled:c.trial_enabled,trialDays:c.trial_days,promotionCodes:c.promotion_codes,occupations:c.occupations,flags:c.flags,announcement:c.announcement,supportEmail:c.support_email,infrastructureCents:c.infrastructure_cents,checkoutEnabled:c.checkout_enabled,enforcement:c.enforce_subscription}})}
+ if(a==='adminSettings'){const v=b.settings;if(!v||typeof v.trialEnabled!=='boolean'||!Number.isInteger(v.trialDays)||v.trialDays<0||v.trialDays>7||typeof v.promotionCodes!=='boolean'||!Array.isArray(v.occupations)||!v.occupations.length||v.occupations.some((x:any)=>!['truck','mechanic','general','other'].includes(x))||!v.flags||['scanner','reports','offline'].some(k=>typeof v.flags[k]!=='boolean')||v.infrastructureCents!==null&&(!Number.isInteger(v.infrastructureCents)||v.infrastructureCents<0||v.infrastructureCents>100000000))throw Error('INVALID_REQUEST');const email=clean(v.supportEmail,160);if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw Error('INVALID_REQUEST');await rpc('rs_admin_change',{p_actor:id,p_action:'settings',p_data:{trial_enabled:v.trialEnabled,trial_days:v.trialDays,promotion_codes:v.promotionCodes,occupations:[...new Set(v.occupations)],flags:Object.fromEntries(['scanner','reports','offline'].map(k=>[k,v.flags[k]])),announcement:clean(v.announcement,500),support_email:email,infrastructure_cents:v.infrastructureCents}});return reply({ok:true})}
+ if(a==='adminPromo'){if(!UUID.test(b.userId||'')||!['basic','pro'].includes(b.plan)||!Number.isInteger(b.days)||b.days<0||b.days>90||!clean(b.reason,200))throw Error('INVALID_REQUEST');await rpc('rs_admin_change',{p_actor:id,p_action:'promo',p_data:{user_id:b.userId,plan:b.plan,days:b.days,reason:clean(b.reason,200)}});return reply({ok:true})}
 --- a/shared.ts
 +++ b/shared.ts
 @@ -21,9 +21,8 @@
@@ -37,3 +50,46 @@
  }
  export async function stripe(path:string,params?:Record<string,string>,idem?:string){if(!testEnabled())throw Error('TEST_DISABLED');if(params)validateStripeWrite(path,params);const r=await fetch('https://api.stripe.com/v1/'+path,{method:params?'POST':'GET',headers:{Authorization:'Bearer '+stripeKey,'Stripe-Version':STRIPE_API_VERSION,...(params?{'Content-Type':'application/x-www-form-urlencoded'}:{}),...(idem?{'Idempotency-Key':idem}:{})},...(params?{body:new URLSearchParams(params)}:{}),signal:AbortSignal.timeout(20000)});const j=await r.json();if(!r.ok){if(idem&&r.status===409)throw Error('CHECKOUT_PENDING');throw Error('STRIPE_ERROR')}if(j.livemode===true||j.data?.some((x:any)=>x.livemode===true))throw Error('LIVE_DENIED');return j}
  // Provider response, not application metadata or Dashboard defaults, establishes managed mode.
+@@ -62,42 +61,6 @@
+   return retained>=invoice.amount_paid;
+ }
+ 
+-// Reconcile paid invoices on demand. Never estimate revenue from list price or entitlement dates.
+-export async function campaignRevenue(actor:string,campaign:string){
+-  const payers=await rpc('v2_campaign_payers',{p_actor:actor,p_campaign:campaign});
+-  const unknown={cents:null};
+-  if(!Array.isArray(payers)||payers.length>20)return unknown;
+-  const plan=await first('rs_plans?code=eq.basic&select=stripe_price');
+-  if(!plan?.stripe_price)return unknown;
+-  let cents=0,checked=0;const verified=new Set<string>();
+-  for(const payer of payers){
+-    if(!payer.customer_id)return unknown;
+-    const params=new URLSearchParams({customer:payer.customer_id,status:'paid',limit:'100',
+-      'created[gte]':String(Math.floor(Date.parse(payer.redeemed_at)/1000))});
+-    const invoices=await stripe('invoices?'+params);
+-    if(invoices.has_more||!Array.isArray(invoices.data))return unknown;
+-    for(const inv of invoices.data){
+-      if(inv.amount_paid===0&&inv.total===0)continue;
+-      const sid=inv.parent?.subscription_details?.subscription;
+-      if(++checked>100||inv.livemode!==false||inv.customer!==payer.customer_id||
+-        inv.currency!=='usd'||inv.status!=='paid'||!sid||inv.total!==inv.amount_paid||
+-        inv.pre_payment_credit_notes_amount!==0||inv.post_payment_credit_notes_amount!==0||
+-        !Number.isSafeInteger(inv.total_excluding_tax)||inv.total_excluding_tax<0||
+-        inv.lines?.has_more||!inv.lines?.data?.length||
+-        !inv.lines.data.every((l:any)=>l.pricing?.price_details?.price===plan.stripe_price))return unknown;
+-      if(!verified.has(sid)){
+-        const sub=await stripe('subscriptions/'+encodeURIComponent(sid));
+-        requireManaged(sub,false);
+-        if(sub.customer!==payer.customer_id||sub.metadata?.roadshop_user!==payer.user_id)return unknown;
+-        verified.add(sid);
+-      }
+-      if(!await retainedPayment(inv,payer.customer_id))return unknown;
+-      cents+=inv.total_excluding_tax;
+-    }
+-  }
+-  return {cents};
+-}
+-
+ async function settledThrough(customer:string,subscription:any,item:any,effectiveTime:number){
+   const params=new URLSearchParams({customer,subscription:subscription.id,status:'paid',limit:'100'});
+   let cutoff=0;

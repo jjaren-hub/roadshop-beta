@@ -6,3 +6,5 @@ V2 development baseline established on 2026-11-30.
 - Universal finance ledger now supports date presets, signed amount bounds, category, classification, transaction search, four sort fields, whole-transaction filtered totals, filtered and complete CSV, and 50-row pages.
 - Beta administration supports campaign creation, editing and activation, campaign registration links, locally generated downloadable QR codes, finite redemptions, eligible 7–30 day promotional trials or an existing Sandbox coupon with the standard trial, registration and settled-conversion metrics.
 - Updated stale test selectors for the existing support email and sidebar. Fixed dashboard return after visiting business settings and preserved the read-only check before restore file inspection.
+
+The admin campaign dashboard can now reconcile attributable pre-tax subscription revenue against retained provider payments. The released beta was verified with a real Google Drive round trip and a paid Managed Payments Sandbox renewal.
