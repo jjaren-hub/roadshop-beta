@@ -17,3 +17,9 @@ Owner authorized beta verification and a production-only hotfix. Beta is `jjaren
 - Beta hotfix commit `e7ec23a9dafbc87e1f8288a977455347afa1bd99`. GitHub Pages run [46567029103](https://github.com/jjaren-hub/roadshop-beta/actions/runs/46567029103) passed and all 80 published beta asset hashes matched.
 - Beta quality gate [46567030823](https://github.com/jjaren-hub/roadshop-beta/actions/runs/46567030823) is running. Local full browser, subscription, and offline/service-worker regressions completed successfully. Against the exact production base tree, the targeted mobile, service-worker, V2, commercial endpoint, and calculation regressions passed locally as well.
 - Production read-only preflight recorded counts and digests of legacy workspaces, app snapshots and billing configuration. Authentication, Stripe, geography, and database code are outside the production diff. Final production verification will compare the same snapshot metrics after deployment.
+
+## Production merge checkpoint
+
+- Published beta quality gate passed, including the browser fuel and subscription suites. The separately run mobile browser fixture against the published beta passed as well.
+- Production candidate `8db4f4042e3baa4b54ac34f990eee9cf4d7a4de2` passed [production CI 46567466382](https://github.com/jjaren-hub/RoadShop/actions/runs/46567466382). The diff contains only the fuel logic and UI, documentation, the regression suite, and cache/manifest updates. No schema migration was applied.
+- Merged [production PR #11](https://github.com/jjaren-hub/RoadShop/pull/11) as `7c36f1c9d7b4d0d8568fcbe2b78e333134442006`. Confirmed main matches the reviewed tree and the rollback branch points to `8ad3dd90881150e83045471c3bcd33015174fbaa`. Awaiting Cloudflare publication, live mobile fixture and read-only production data comparison.
