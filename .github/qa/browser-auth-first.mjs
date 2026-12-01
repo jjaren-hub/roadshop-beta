@@ -34,7 +34,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  });
  const localSpaces=()=>page.evaluate(owner=>LocalBooks.list(owner),uid);
   async function dashboardNav(){
-    const menu=page.locator('.ek-side-toggle');if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')==='false')await menu.click();
+    await page.locator('#ek-side-panel').waitFor({state:'attached'});const menu=page.locator('.ek-side-toggle');if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')==='false')await menu.click();
     await page.locator('#ek-side-panel').getByRole('link',{name:'Dashboard',exact:true}).click();
   }
   async function section(name){
