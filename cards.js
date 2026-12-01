@@ -254,10 +254,11 @@
       if(flags?.offline!==false)business.push(['Offline entry','offline.html']);
     }
     const canEditBusiness=ready&&!BookStore.readOnly;
-    if(canEditBusiness)business.push(['Dashboard settings','workspace.html?settings=dashboard'],['Current business settings','workspace.html?settings=1']);
+    const settings=[['App settings','ledger.html?ledger&settings=1']];
+    if(canEditBusiness)settings.push(['Dashboard settings','workspace.html?settings=dashboard'],['Current business settings','workspace.html?settings=1']);
     addGroup(panel,'Business',business);
     addGroup(panel,'Account',[['Switch business / account','account.html?switch=1'],['Subscription & billing','billing.html'],['Backups & recovery','backup.html'],['Customer support','support.html']]);
-    addGroup(panel,'Settings',[['App settings','ledger.html?ledger&settings=1']]);
+    addGroup(panel,'Settings',settings);
     document.body.classList.toggle('ek-business-settings-in-sidebar',canEditBusiness);
     addGroup(panel,'Legal',[['Privacy Policy','privacy.html'],['Terms of Service','terms.html']]);
     // Retain the real logout handler, including workspace draft flushing.

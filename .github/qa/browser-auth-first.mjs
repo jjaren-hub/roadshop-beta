@@ -87,7 +87,10 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    if(!await page.locator('#ek-side-panel a[href="workspace.html?settings=1"]').count()){await page.getByRole('button',{name:'Business settings',exact:true}).click();return}
    if(await menu.isVisible() && await menu.getAttribute('aria-expanded')==='false')await menu.click();
    const link=page.getByRole('link',{name:'Current business settings',exact:true});
-   if(!await link.isVisible())await page.getByRole('button',{name:'Business',exact:true}).click();
+   assert.equal(await page.locator('#ek-side-group-business a[href*="settings="]').count(),0);
+    assert.equal(await page.locator('#ek-side-group-settings a[href="workspace.html?settings=dashboard"]').count(),1);
+    assert.equal(await page.locator('#ek-side-group-settings a[href="workspace.html?settings=1"]').count(),1);
+    if(!await link.isVisible())await page.getByRole('button',{name:'Settings',exact:true}).click();
    await link.click();
  }
  // Opening settings must not hijack a later plain Dashboard link.
