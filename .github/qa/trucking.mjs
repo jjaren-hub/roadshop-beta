@@ -8,7 +8,7 @@ const p=T.post(s,[],[],id);eq(p.rows.length,6);eq(T.reconciliation(p.record,p.ro
 const c=T.calculate({loaded:800,deadhead:200,mpg:10,fuel:4,discount:1,linehaul:2,fsc:.5,dispatch:10,reserve:.1,fixed:'200',extra:'0',otherRevenue:'0',goal:'100',days:5,alternativeDiscount:0,downtimeDays:1});eq(c.miles,1000);eq(c.gallons,100);eq(c.gross,200000);eq(c.fuelCost,30000);eq(c.dispatchCost,20000);eq(c.cost,70000);eq(c.net,130000);eq(c.held,10000);eq(c.available,120000);eq(c.rpm,2);eq(c.cpm,.7);eq(c.ppm,1.3);eq(c.fuelPerMile,.3);eq(c.deadheadCost,6000);eq(c.fscRevenue,40000);eq(c.monthly,563333);eq(c.annual,6760000);eq(c.requiredMiles,215);eq(c.downtimeCost,28000);eq(c.alternativeFuelCost,40000);eq(c.discountSavings,-10000);eq(Math.round(c.breakEvenLoaded*100),69);eq(Math.round(c.requiredLoaded*100),97);eq(T.financing({principal:'12000',down:'0',buyout:'0',months:12,apr:0}).payment,100000);eq(T.financing({principal:'12000',down:'0',buyout:'2000',months:10,apr:0}).total,1200000);eq(T.financing({principal:'12000',down:'0',buyout:'0',months:12,apr:12}).payment,106619);throws(()=>T.calculate({...c,mpg:0}));
 let l={truck:'Truck A',name:'Contract',start:'2026-01-01',buyout:'1000',schedules:[{due:'2026-01-01',frequency:'Weekly',count:4,amount:'100'}],payments:[]};eq(T.lease(l).remaining.length,4);l=T.recordPayment(l,{id:'p1',date:'2026-01-01',due:'2026-01-01',cents:10000,principal:0,interest:0});l=T.changeSchedule(l,{due:'2026-01-15',frequency:'Every two weeks',count:3,amount:'50'});eq(T.lease(l).paid,10000);eq(T.lease(l).remaining.length,4);eq(T.lease(l).remainingCents,25000);eq(T.lease(l).completion,'2026-02-12');eq(T.lease(l).buyout,100000);throws(()=>T.recordPayment(l,l.payments[0]));
 eq(T.escrow(p.rows,'Truck A').maintenance,10000);const rr=T.repairRows({id:'repair1',date:s.date,truck:s.truck,amount:'50',funding:'maintenance',kind:'Oil'},p.rows,id);eq(rr.length,2);eq(T.escrow([...p.rows,...rr],s.truck).maintenance,5000);throws(()=>T.repairRows({id:'repair1',date:s.date,truck:s.truck,amount:'50',funding:'maintenance'},[...p.rows,...rr],id));eq(T.travel({depart:'2026-11-01',return:'2026-11-03',home:0,partial:.75,rate:'80',deduct:80}).estimated,16000);
-const d=T.dashboard({...T.blank(),mileage:[{truck:s.truck,date:s.date,loaded:800,deadhead:200,gallons:100}]},p.rows,s.truck,s.date,s.date);eq(d.net,90000);eq(d.mpg,10);eq(d.fuelPerMile,.2);eq(d.miles,1000);const prev=T.row({id:'previous',date:s.date,truck:s.truck,category:'Linehaul',classification:'revenue',cents:100000});throws(()=>T.post(s,[],[prev],id));const linked=T.post({...s,lines:s.lines.map((x,i)=>i?x:{...x,link:'previous'})},[],[prev],id);eq(linked.rows.length,6);eq(linked.rows[0].settlement,s.id);eq(T.reconciliation(linked.record,linked.rows).difference,0);eq(T.post({...s,lines:s.lines.map((x,i)=>i?x:{...x,link:'new'})},[],[prev],id).rows.length,7);
+const d=T.dashboard({...T.blank(),mileage:[{truck:s.truck,date:s.date,loaded:800,deadhead:200,gallons:100}]},p.rows,s.truck,s.date,s.date);eq(d.net,90000);eq(d.mpg,null);eq(d.fuelPerMile,.2);eq(d.miles,1000);const prev=T.row({id:'previous',date:s.date,truck:s.truck,category:'Linehaul',classification:'revenue',cents:100000});throws(()=>T.post(s,[],[prev],id));const linked=T.post({...s,lines:s.lines.map((x,i)=>i?x:{...x,link:'previous'})},[],[prev],id);eq(linked.rows.length,6);eq(linked.rows[0].settlement,s.id);eq(T.reconciliation(linked.record,linked.rows).difference,0);eq(T.post({...s,lines:s.lines.map((x,i)=>i?x:{...x,link:'new'})},[],[prev],id).rows.length,7);
 const defaults=T.defaultsFor({operating:{truck:{miles:1000,mpg:10,fuel:4,dispatch:10,escrow:.1}},goals:{},bills:[{name:'Insurance',due:'2026-01-01',frequency:'Weekly',amount:'100'},{name:'Variable tolls',due:'2026-01-01',frequency:'Weekly',variable:'mileage',rate:'.05',units:1000},{name:'Dispatch',due:'2026-01-01',frequency:'Weekly',variable:'revenue',rate:10,units:100000},{name:'Principal',classification:'principal',due:'2026-01-01',frequency:'Weekly',amount:'50'}]},'2026-11-25');eq(defaults.fixed,'100.00');eq(defaults.extra,'50.00');eq(defaults.fixedReserve,'50.00');eq(defaults.excluded[0],'Dispatch');eq(T.calculate({...defaults,loaded:1000,deadhead:0,linehaul:2,fsc:0,alternativeDiscount:0,downtimeDays:0}).held,15000);
 eq(T.leasePurchase({amount:'1199',count:42,buyout:'4313.25',upfront:'0'}).total,5467125);throws(()=>T.leasePurchase({amount:'0',count:42}));return n;}
 console.log('PASS trucking core: '+run(T)+' assertions');
@@ -93,24 +93,10 @@ console.log('PASS load records, stages, revenue, payment date, duplicate prevent
  const d=T.blank();d.trucks=[{id:'truck-a',name:'Truck A',startingMiles:1000},{id:'truck-b',name:'Truck B',startingMiles:2000}];d.loads=[{kind:'record',id:'load-a',number:'L-1',truck:'Truck A'}];
  let sequence=0;const uid=()=>'fuel-test-'+(++sequence);
  const v={truckId:'truck-a',date:'2026-11-27',location:'Fuel stop',odometer:'1750',dieselGallons:'100',dieselPrice:'4.259',defGallons:'5',defPrice:'3.50',loadId:'load-a'};
- const q=T.fuelPurchase(v,d,[],'2026-11-27',uid);if(q.total!==44340||q.parts[0].mpg!==7.5||q.parts[1].mpg!==150||q.added.some(r=>r.ref!=='L-1')||T.currentMileage(d.trucks[0],d,q.added)!==1750||T.currentMileage(d.trucks[1],d,q.added)!==2000)throw Error('Fuel calculations or linking failed.');
- const next=T.fuelPurchase({...v,odometer:'1950',dieselGallons:'25',defGallons:'',defPrice:''},d,q.added,'2026-11-27',uid);if(next.parts[0].mpg!==8||next.added.length!==1)throw Error('Second fuel stop failed.');
- for(const change of [{odometer:'1749'},{truckId:'truck-b'},{date:'2026-11-26'},{dieselPrice:'0'}]){let rejected=false;try{T.fuelPurchase({...v,...change},d,q.added,'2026-11-27',uid)}catch{rejected=true}if(!rejected)throw Error('Invalid fuel purchase accepted.');}
- console.log('PASS fuel purchase calculations, chronological guard, load/truck isolation and current mileage');
-}
-
-
-{
- const d=T.blank();d.trucks=[{id:'economy-a',name:'A',startingMiles:1000},{id:'economy-b',name:'B',startingMiles:2000}];
- let n=0;const id=()=>'economy-'+(++n),v={date:'2026-11-27',location:'Fixture',dieselPrice:'4.00',defPrice:'3.00',loadId:''};
- const a=T.fuelPurchase({...v,truckId:'economy-a',odometer:'1750',dieselGallons:'100',defGallons:'5'},d,[],v.date,id);
- const b=T.fuelPurchase({...v,truckId:'economy-b',odometer:'2250',dieselGallons:'50',defGallons:'2'},d,a.added,v.date,id);
- const rows=[...a.added,...b.added],fleet=T.fuelEconomy(rows),one=T.fuelEconomy(rows,d.trucks[0]);
- if(Math.abs(fleet.diesel.mpg-1000/150)>1e-9||Math.abs(fleet.def.mpg-1000/7)>1e-9||one.diesel.mpg!==7.5||one.def.mpg!==150)throw Error('Weighted fleet fuel economy failed.');
- if(T.fuelEconomy(rows,null,'2026-11-28').diesel.mpg!==null)throw Error('Date filter failed.');
- const undone={...a.added[0],id:id(),sign:-1,reversalOf:a.added[0].id};
- if(T.fuelEconomy([...rows,undone]).diesel.mpg!==5)throw Error('Reversed fuel purchase included.');
- console.log('PASS weighted fuel economy, independent trucks, date filters and reversals');
+ const q=T.fuelPurchase(v,d,[],'2026-11-27',uid);if(q.total!==44340||q.parts.some(part=>part.filledToFull)||q.added.some(r=>r.ref!=='L-1')||T.currentMileage(d.trucks[0],d,q.added)!==1750||T.currentMileage(d.trucks[1],d,q.added)!==2000)throw Error('Fuel calculations or linking failed.');
+ const next=T.fuelPurchase({...v,odometer:'1950',dieselGallons:'25',defGallons:'',defPrice:''},d,q.added,'2026-11-27',uid);if(next.miles!==200||next.added.length!==1)throw Error('Second fuel stop failed.');
+ for(const change of [{odometer:'-1'},{truckId:'truck-b'},{date:'2026-11-28'},{dieselPrice:'0'}]){let rejected=false;try{T.fuelPurchase({...v,...change},d,q.added,'2026-11-27',uid)}catch{rejected=true}if(!rejected)throw Error('Invalid fuel purchase accepted.');}
+ console.log('PASS fuel expense calculations, input validation, load/truck isolation and current mileage');
 }
 
 
@@ -118,9 +104,11 @@ console.log('PASS load records, stages, revenue, payment date, duplicate prevent
  const d=T.blank();d.trucks=[{id:'a',name:'A',startingMiles:0},{id:'b',name:'B',startingMiles:0},{id:'c',name:'C',startingMiles:0}];
  let n=0;const id=()=>'load-fuel-'+(++n);
  const v={date:'2026-10-29',location:'Fixture',dieselPrice:'4',defPrice:'3',loadId:''};
- const a=T.fuelPurchase({...v,truckId:'a',odometer:'750',dieselGallons:'100',defGallons:'5'},d,[],v.date,id);
+ v.dieselFull=true;v.defFull=true;
+ const opening=['a','b'].flatMap(truckId=>T.fuelPurchase({...v,date:'2026-10-28',truckId,odometer:'0',dieselGallons:'20',defGallons:'5'},d,[],v.date,id).added);
+ const a=T.fuelPurchase({...v,truckId:'a',odometer:'750',dieselGallons:'100',defGallons:'5'},d,opening,v.date,id);
  const b=T.fuelPurchase({...v,date:'2026-11-27',truckId:'b',odometer:'500',dieselGallons:'100',defGallons:'4'},d,a.added,'2026-11-27',id);
- const rows=[...a.added,...b.added],p={operating:{truck:{mpg:8}}},load={truck:'A',loaded:'1000',empty:'125'};
+ const rows=[...opening,...a.added,...b.added],p={operating:{truck:{mpg:8}}},load={truck:'A',loaded:'1000',empty:'125'};
  const q=T.loadFuelEstimate(load,d,rows,p,'2026-11-27');
  if(q.from!=='2026-10-29'||q.miles!==1125||q.diesel.gallons!==150||q.def.gallons!==7.5||q.diesel.source!=='Truck 30-day average')throw Error('Truck fuel estimate failed.');
  const fleet=T.loadFuelEstimate({...load,truck:'C'},d,rows,p,'2026-11-27');

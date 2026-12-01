@@ -24,23 +24,94 @@ const stated=money(expected.replace(/^-/,'') )*(expected.startsWith('-')?-1:1);
 return {gross,deductions,credits,net,stated,difference:net-stated,lines};}
 function duplicate(s,existing){return existing.find(x=>x.id!==s.id&&((normalize(x.carrier)===normalize(s.carrier)&&normalize(x.number)===normalize(s.number))||(s.document?.hash&&x.document?.hash===s.document.hash)));}
 function row({id,date,truck,category,classification,cents,ref='',note='',source='',externalId='',settlement='',equipment=''}){const type=classification==='revenue'?'Income':['expense','interest'].includes(classification)?'Expense':'Transfer';return F.check({id,date,trade:'Trucking',type,category:clean(category),classification,cents,ref:clean(ref),note:clean(note,250),vehicle:clean(truck,180),equipment:clean(equipment,180),settlement:clean(settlement,180),source,externalId,audit:F.audit({},'created',source||'Trucking module')});}
-// Fuel stops are represented by separate ledger rows, sharing a stable purchase ID.
-function activeFuelRows(rows,t){
- const reversed=new Set(rows.filter(r=>r.sign===-1).map(r=>r.reversalOf));
- return rows.filter(r=>r.trade==='Trucking'&&r.source==='trucking-fuel'&&r.fuel&&r.sign!==-1&&!reversed.has(r.id)&&(!t||r.vehicle===t.name||r.vehicle===t.id));
+// A receipt can have one row per product. Prefer its stable truck ID.
+function fuelTruckMatches(row,truck){
+ if(typeof truck==='string')return row.vehicle===truck||row.fuel.truckId===truck;
+ return row.fuel.truckId?row.fuel.truckId===truck.id:row.vehicle===truck.name||row.vehicle===truck.id;
 }
-// Weighted purchase-based economy. Each product has its own matched miles
-// and gallons. Include zero-distance top-ups, exclude unknown baselines and
-// reversed purchases. No averaging of rounded MPG values.
-function fuelEconomy(rows,truck=null,from='',to='9999-12-31'){
- const result={diesel:{miles:0,gallons:0,mpg:null,stops:0},def:{miles:0,gallons:0,mpg:null,stops:0}};
- for(const r of activeFuelRows(rows)){
-  if(r.date<from||r.date>to||truck&&(typeof truck==='object'?r.fuel.truckId!==truck.id&&r.vehicle!==truck.name&&r.vehicle!==truck.id:r.vehicle!==truck))continue;
-  const k=r.category==='Diesel'?'diesel':r.category==='DEF'?'def':null;if(!k)continue;
-  const f=r.fuel;if(!Number.isFinite(f.miles)||f.miles<0||!Number.isFinite(f.gallons)||f.gallons<=0)continue;
-  const a=result[k];a.miles+=f.miles;a.gallons+=f.gallons;a.stops++;
+function activeFuelRows(rows,truck=null){
+ const reversed=new Set(rows.filter(r=>r.sign===-1).map(r=>r.reversalOf));
+ return rows.filter(r=>r.trade==='Trucking'&&r.source==='trucking-fuel'&&r.fuel&&r.sign!==-1&&!reversed.has(r.id)&&(!truck||fuelTruckMatches(r,truck)));
+}
+const fuelOdometer=n=>Number.isSafeInteger(n)&&n>=0;
+const fuelGallons=n=>Number.isFinite(n)&&n>0;
+const fuelType=r=>r.category==='Diesel'?'diesel':r.category==='DEF'?'def':null;
+const fuelSummary=()=>({miles:0,gallons:0,mpg:null,stops:0,status:'Awaiting baseline'});
+const fuelEconomyLabel=r=>r?.mpg!=null?r.mpg.toFixed(2)+' MPG':r?.status||'Insufficient data';
+
+function fuelReadings(rows,truck=null,to='9999-12-31'){
+ const groups=new Map(),readings=new Map();
+ const active=activeFuelRows(rows,truck);
+ const truckIdsByName=new Map();
+ for(const r of active){
+  if(!r.vehicle||!r.fuel.truckId)continue;
+  const knownId=truckIdsByName.get(r.vehicle);
+  truckIdsByName.set(r.vehicle,knownId===undefined||knownId===r.fuel.truckId?r.fuel.truckId:null);
  }
- for(const a of Object.values(result))if(a.gallons>0&&a.miles>0)a.mpg=a.miles/a.gallons;
+ for(const r of active){
+  const type=fuelType(r),identity=r.fuel.truckId||truckIdsByName.get(r.vehicle)||r.vehicle;
+  if(!type||!identity||!F.day(r.date)||r.date>to)continue;
+  const key=JSON.stringify([identity,type]);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(r);
+ }
+ for(const group of groups.values()){
+  const dates=new Map(),receipts=new Map(),conflicts=new Set();
+  for(const r of group){
+   const key=r.fuel.purchaseId||r.id,prior=receipts.get(key);
+   if(prior){
+    if(prior.date===r.date&&['odometer','gallons','filledToFull'].every(k=>prior.fuel[k]===r.fuel[k]))continue;
+    conflicts.add(prior.id);conflicts.add(r.id);
+   }else receipts.set(key,r);
+   if(!dates.has(r.date))dates.set(r.date,[]);
+   dates.get(r.date).push(r);
+  }
+  let opening=null,highWater=null,seenBaseline=false,gallons=0;
+  for(const date of [...dates.keys()].sort()){
+   const day=dates.get(date);
+   const isFull=r=>r.fuel.filledToFull===true&&fuelOdometer(r.fuel.odometer)&&fuelGallons(r.fuel.gallons);
+   // Without a reading, a fill on the same day as a baseline could belong
+   // on either side of it. Wait for the next unambiguous full fill.
+   const fullByOdometer=new Map();
+   for(const r of day.filter(isFull))fullByOdometer.set(r.fuel.odometer,(fullByOdometer.get(r.fuel.odometer)||0)+1);
+   const ambiguous=fullByOdometer.size>0&&day.some(r=>!fuelOdometer(r.fuel.odometer));
+   day.sort((a,b)=>(fuelOdometer(a.fuel.odometer)?a.fuel.odometer:Infinity)-(fuelOdometer(b.fuel.odometer)?b.fuel.odometer:Infinity)||Number(isFull(a))-Number(isFull(b)));
+   for(const r of day){
+    const f=r.fuel,result={...fuelSummary(),date,type:fuelType(r),baseline:false};
+    readings.set(r.id,result);
+    const known=fuelOdometer(f.odometer);
+    const decreasing=known&&highWater!==null&&f.odometer<highWater;
+    if(known&&!decreasing)highWater=f.odometer;
+    if(ambiguous||decreasing||fullByOdometer.get(f.odometer)>1||conflicts.has(r.id)||!fuelGallons(f.gallons)){
+     opening=null;gallons=0;result.status='Insufficient data';continue;
+    }
+    if(isFull(r)){
+     result.baseline=true;
+     if(opening!==null&&f.odometer>opening){
+      result.miles=f.odometer-opening;result.gallons=gallons+f.gallons;
+      result.mpg=result.miles/result.gallons;
+     }else result.status='Insufficient data';
+     opening=f.odometer;seenBaseline=true;gallons=0;
+    }else{
+     if(opening!==null)gallons+=f.gallons;
+     if(seenBaseline)result.status='Insufficient data';
+    }
+   }
+  }
+ }
+ return readings;
+}
+
+function fuelEconomy(rows,truck=null,from='',to='9999-12-31'){
+ const result={diesel:fuelSummary(),def:fuelSummary()};
+ for(const r of fuelReadings(rows,truck,to).values()){
+  const summary=result[r.type];
+  if(r.baseline||r.status==='Insufficient data')summary.status='Insufficient data';
+  // Attribute the whole interval to the closing fill, including prior-period gallons.
+  if(r.date<from||r.mpg===null)continue;
+  summary.miles+=r.miles;summary.gallons+=r.gallons;summary.stops++;
+ }
+ for(const a of Object.values(result))if(a.gallons>0)a.mpg=a.miles/a.gallons;
  return result;
 }
 // Rolling 30 calendar days, including today. Planning only; never posts expenses.
@@ -64,18 +135,40 @@ function currentMileage(t,data,rows){
  const readings=[t.startingMiles,...data.mileage.filter(x=>x.truck===t.name||x.truck===t.id).map(x=>Number(x.odometer)).filter(n=>n>0),...activeFuelRows(rows,t).map(x=>x.fuel.odometer)].filter(n=>Number.isSafeInteger(n)&&n>=0);
  return readings.length?Math.max(...readings):null;
 }
-function fuelPurchase(v,data,rows,today,id){
+function fuelPurchase(v,data,rows,today,id,original=null){
  const t=data.trucks.find(x=>x.id===v.truckId);if(!t)throw Error('Choose a truck first.');
  requireDate(v.date);if(v.date>today)throw Error('Fuel date cannot be in the future.');
  const location=clean(v.location,180);if(!location)throw Error('Enter fuel location.');
  const load=v.loadId?data.loads.find(x=>x.kind==='record'&&x.id===v.loadId&&x.truck===t.name):null;if(v.loadId&&!load)throw Error('Choose a load assigned to this truck.');
- const raw=String(v.odometer??'').trim();if(!/^\d+$/.test(raw))throw Error('Enter a whole truck odometer reading.');const odometer=num(raw,'truck odometer');if(!Number.isSafeInteger(odometer))throw Error('Invalid odometer.');
- const previous=currentMileage(t,data,rows);if(previous!==null&&odometer<previous)throw Error('Odometer cannot be below current mileage. Record purchases in odometer order.');
- if(activeFuelRows(rows,t).some(x=>x.date>v.date)||data.mileage.some(x=>(x.truck===t.name||x.truck===t.id)&&Number(x.odometer)>0&&x.date>v.date))throw Error('Record fuel purchases in date order to keep mileage accurate.');
+ const raw=String(v.odometer??'').trim();
+ const odometer=raw===''?null:Number(raw);
+ if(raw!==''&&(!/^\d+$/.test(raw)||!fuelOdometer(odometer)||odometer>1e9))throw Error('Enter a valid whole truck odometer reading or leave it blank.');
+ const previousReadings=[
+  t.startingMiles,
+  ...data.mileage.filter(x=>(x.truck===t.name||x.truck===t.id)&&x.date<=v.date).map(x=>Number(x.odometer)).filter(n=>n>0),
+  ...activeFuelRows(rows,t).filter(r=>r.id!==original?.id&&(!original?.fuel.purchaseId||r.fuel.purchaseId!==original.fuel.purchaseId)&&r.date<=v.date).map(r=>r.fuel.odometer)
+ ];
+ const eligible=odometer===null?[]:previousReadings.filter(n=>fuelOdometer(n)&&n<=odometer);
+ const previous=eligible.length?eligible.reduce((highest,n)=>Math.max(highest,n),0):null;
  const miles=previous===null?null:odometer-previous;
- const parts=[['Diesel',v.dieselGallons,v.dieselPrice],['DEF',v.defGallons,v.defPrice]].map(([category,g,p])=>{const gallons=num(g,category+' gallons'),price=num(p,category+' price');if(gallons>0&&price<=0||price>0&&gallons<=0)throw Error('Enter both gallons and price for '+category+'.');const cents=round(gallons*price*100);if(gallons&&!F.safe(cents))throw Error('Invalid '+category+' total.');return {category,gallons,price,cents,mpg:gallons&&miles!==null&&miles>0?miles/gallons:null};}).filter(x=>x.gallons>0);
+ const parts=[];
+ for(const [category,key] of [['Diesel','diesel'],['DEF','def']]){
+  if(original&&original.category!==category)continue;
+  const gallons=num(v[key+'Gallons'],category+' gallons'),price=num(v[key+'Price'],category+' price');
+  if(gallons>0&&price<=0||price>0&&gallons<=0)throw Error('Enter both gallons and price for '+category+'.');
+  if(!gallons)continue;
+  const cents=round(gallons*price*100);
+  if(!F.safe(cents))throw Error('Invalid '+category+' total.');
+  parts.push({category,gallons,price,cents,filledToFull:v[key+'Full']===true});
+ }
  if(!parts.length)throw Error('Enter diesel or DEF purchased.');
- const purchaseId=id();const added=parts.map(x=>F.check({...row({id:id(),date:v.date,truck:t.name,category:x.category,classification:'expense',cents:x.cents,ref:load?.number||'',note:'Fuel purchase at '+location,source:'trucking-fuel',externalId:purchaseId+'-'+x.category.toLowerCase()}),party:location,fuel:{purchaseId,truckId:t.id,loadId:load?.id||'',odometer,previous,miles,gallons:x.gallons,price:x.price,mpg:x.mpg}}));
+ const purchaseId=original?.fuel.purchaseId||id();
+ const added=parts.map(x=>{
+  const fields=row({id:original?.id||id(),date:v.date,truck:t.name,category:x.category,classification:'expense',cents:x.cents,ref:load?.number||'',note:'Fuel purchase at '+location,source:'trucking-fuel',externalId:original?.externalId||purchaseId+'-'+x.category.toLowerCase()});
+  return F.check({...original,...fields,party:location,
+   ...(original?{audit:F.audit(original,'edited fuel purchase',JSON.stringify({date:original.date,cents:original.cents,fuel:original.fuel}))}:{}),
+   fuel:{purchaseId,truckId:t.id,loadId:load?.id||'',odometer:odometer??'',previous,miles,gallons:x.gallons,price:x.price,mpg:null,filledToFull:x.filledToFull}});
+ });
  return {added,previous,odometer,miles,total:parts.reduce((n,x)=>n+x.cents,0),parts};
 }
 const loadStages=['Planned','Picked up','Delivered','Paid'];
@@ -205,7 +298,7 @@ function mileageReport(data,rows,truck,from,to){
   for(const x of fuel){const f=x.fuel;if(Number.isSafeInteger(f.odometer)&&f.odometer>=0)points.push({date:x.date,odo:f.odometer});}
   const seen=new Set();
   for(const x of fuel){
-   const f=x.fuel,k=f.purchaseId||x.date+'|'+f.odometer+'|'+f.previous;
+   const f=x.fuel,k=x.date+'|'+f.odometer+'|'+f.previous;
    if(seen.has(k))continue;seen.add(k);
    if(!Number.isSafeInteger(f.odometer)||!Number.isSafeInteger(f.previous)||f.previous<0||f.odometer<f.previous){if(within(x.date))result.missingBaselines++;continue;}
    const prior=points.filter(p=>p.odo===f.previous&&p.date<=x.date).map(p=>p.date).sort().at(-1);
@@ -239,7 +332,7 @@ function reportLedger(data,rows){
  }
  return rows.filter(r=>r.trade==='Trucking').map(r=>!r.vehicle&&trucksByPayment.has(r.id)?{...r,vehicle:trucksByPayment.get(r.id)}:r);
 }
-function dashboard(data,rows,truck,from,to){const m=mileageReport(data,rows,truck,from,to),l=reportLedger(data,rows).filter(r=>(!truck||r.vehicle===truck)&&r.date>=from&&r.date<=to),t=F.total(l),miles=m.miles;let fuel=0;for(const r of l)for(const x of F.lines(r))if(normalize(x.category)==='diesel'&&x.classification==='expense')fuel+=x.cents*(r.sign||1);return {...t,...m,mpg:m.gallons&&miles?miles/m.gallons:null,rpm:miles?t.income/miles/100:null,cpm:miles?t.expense/miles/100:null,ppm:miles?t.net/miles/100:null,fuelPerMile:miles?fuel/miles/100:null,escrow:escrow(rows,truck)};}
+function dashboard(data,rows,truck,from,to){const m=mileageReport(data,rows,truck,from,to),l=reportLedger(data,rows).filter(r=>(!truck||r.vehicle===truck)&&r.date>=from&&r.date<=to),t=F.total(l),miles=m.miles;const dieselEconomy=fuelEconomy(rows,data.trucks.find(t=>t.name===truck||t.id===truck)||truck,from,to).diesel;let fuel=0;for(const r of l)for(const x of F.lines(r))if(normalize(x.category)==='diesel'&&x.classification==='expense')fuel+=x.cents*(r.sign||1);return {...t,...m,mpg:dieselEconomy.mpg,mpgStatus:dieselEconomy.status,rpm:miles?t.income/miles/100:null,cpm:miles?t.expense/miles/100:null,ppm:miles?t.net/miles/100:null,fuelPerMile:miles?fuel/miles/100:null,escrow:escrow(rows,truck)};}
 // Report dates refer to actual ledger dates, not settlement work-week dates.
 function reportRange(preset,today){
  requireDate(today);const shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
@@ -289,5 +382,5 @@ function deleteTruck(data,rows,profile,id){
  if(links.length)throw Error('Truck has linked records: '+links.map(x=>x.label+' ('+x.count+')').join(', ')+'. Keep its history or correct those records first.');
  return {...data,trucks:data.trucks.filter(x=>x.id!==id)};
 }
-return {activeFuelRows,fuelEconomy,loadFuelEstimate,currentMileage,fuelPurchase,loadStages,loadRevenue,loadRecord,loadPaymentParts,loadPaymentMatches,payLoad,defaults,presets,blank,state,suggest,settlement,duplicate,row,candidates,post,reconciliation,defaultsFor,calculate,financing,leasePurchase,schedule,lease,changeSchedule,recordPayment,escrow,escrowHistory,checkEscrowMovement,serviceReminder,maintenanceRecord,repairRows,travel,validateTravelRecord,iftaCodes,iftaMembers,iftaRecord,iftaSummary,mileageReport,dashboard,reportRange,periodReport,num,money,requireDate,truckDependencies,deleteTruck};
+return {activeFuelRows,fuelReadings,fuelEconomy,fuelEconomyLabel,loadFuelEstimate,currentMileage,fuelPurchase,loadStages,loadRevenue,loadRecord,loadPaymentParts,loadPaymentMatches,payLoad,defaults,presets,blank,state,suggest,settlement,duplicate,row,candidates,post,reconciliation,defaultsFor,calculate,financing,leasePurchase,schedule,lease,changeSchedule,recordPayment,escrow,escrowHistory,checkEscrowMovement,serviceReminder,maintenanceRecord,repairRows,travel,validateTravelRecord,iftaCodes,iftaMembers,iftaRecord,iftaSummary,mileageReport,dashboard,reportRange,periodReport,num,money,requireDate,truckDependencies,deleteTruck};
 })();

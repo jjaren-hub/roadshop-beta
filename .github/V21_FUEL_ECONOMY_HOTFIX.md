@@ -1,0 +1,13 @@
+# EarnKeep V2.1 fuel economy hotfix
+
+Owner authorized beta verification and a production-only hotfix. Beta is `jjaren-hub/roadshop-beta` and production is `jjaren-hub/RoadShop`. Production deploys from `main` to EarnKeep through Cloudflare Pages.
+
+## November 30, 2026 checkpoint (Mountain time)
+
+- Starting beta commit `8820addc3b6b5e4ae0a9f28ecf0f6fd0f595d8c2`. Starting production commit `8ad3dd90881150e83045471c3bcd33015174fbaa` serves release manifest `a04cd6be2d336203683c1d265519903eb7c200eb`.
+- The old code divided miles since the latest odometer reading by the current receipt gallons. Truck starting mileage and diesel/DEF timing could yield false MPG. Fuel economy now derives intervals from confirmed full fills by truck and fuel type. Date filters include complete intervals by closing date, with earlier baselines and partials included. History retains its actual expenses and unconfirmed status.
+- This change uses optional fuel metadata on existing local ledger rows. No schema migration or historical rewrite is required. Production code rollback restores the reviewed starting tree. Preserve customer records and Stripe configuration.
+- Local calculation and accounting regressions passed. Test A confirmed 1,200 / 160 = 7.50 MPG. Test B confirmed 900 / 150 = 6.00 MPG. Covered quarter, empty and full starting tanks, separate DEF and diesel, weighted fleet, missing/invalid/duplicate readings, historical purchases, edit/delete/reversal, date boundaries and tax and expense totals.
+- Local mobile Chromium confirmed both numerical results in the form and reports, a weighted fleet result of 6.77 MPG, unchanged CSV schema and 11 expenses totaling $2,422.00, and recalculation after edit and delete. The fixture browser context is disposable and blocks production data access. Service-worker and subscription suites passed.
+- Supabase production is active and on Pro. The V2 release record cites a physical backup observed on November 28 at 10:42:47 p.m. Central. The current Backups dashboard could not be opened in this session. The hotfix does not use a database migration or write production data.
+- Next gates are published beta asset hashes and browser checks, production diff and rollback verification, and verification on the live production site. Update this log with commits and live evidence.

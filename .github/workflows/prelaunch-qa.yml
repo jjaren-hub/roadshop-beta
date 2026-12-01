@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p tests
           cp .github/qa/*.mjs tests/
-          for name in release-static finance trucking mechanic insights tax-planning retention reconciliation quote-security commercial offline-vault v2; do
+          for name in release-static finance trucking fuel-economy mechanic insights tax-planning retention reconciliation quote-security commercial offline-vault v2; do
             node "tests/$name.mjs" || exit 1
           done
       - name: Test service worker with Cloudflare-style HTML redirects
@@ -40,6 +40,8 @@ jobs:
       - name: Verify deployed beta bytes
         run: node .github/qa/verify-deployment.mjs
       - name: Run browser workflows on published beta using intercepted fictional backend
-        run: node tests/browser-auth-first.mjs
+        run: |
+          node tests/browser-auth-first.mjs
+          node tests/fuel-economy-browser.mjs
       - name: Verify subscription states and read-only recovery using fictional billing
         run: node tests/subscription-browser.mjs

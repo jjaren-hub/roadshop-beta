@@ -20,7 +20,15 @@ const labels={revenue:'Revenue',expense:'Operating expense',interest:'Interest e
 const classes=Object.entries(labels);
 const type=k=>F.classes[k][0]===1?'Income':F.classes[k][0]===-1?'Expense':'Transfer';
 function entryDialog(title){const old=$('finance-entry-dialog');if(old){old.close();old.remove()}const d=el(document.body,'dialog');d.id='finance-entry-dialog';d.className='ledger-editor-dialog';const heading=el(d,'h2',title);heading.id='finance-entry-title';d.setAttribute('aria-labelledby',heading.id);const message=el(d,'p');message.className='entry-feedback';message.setAttribute('role','status');d.addEventListener('close',()=>d.remove(),{once:true});return d}
-function entryInfo(p,r){if(r.fuel){const f=r.fuel;el(p,'p','Truck '+r.vehicle+' · Odometer '+f.odometer.toLocaleString('en-US')+' mi · '+f.gallons+' gal @ USD '+f.price+'/gal · MPG '+(f.mpg===null?'Not available':f.mpg.toFixed(2)));}el(p,'p',[r.date,r.trade,labels[F.kind(r)],r.party,r.method,r.ref,r.billKey].filter(Boolean).join(' · '));if(r.note)el(p,'p',r.note);if(r.splits)for(const s of r.splits)el(p,'p',s.category+' · '+labels[s.classification]+' · '+money(s.cents));for(const a of r.receipts||[])button(p,'Download '+a.name,()=>downloadData(a));if(r.audit?.length){const details=el(p,'details');el(details,'summary','Audit history');for(const a of r.audit)el(details,'p',a.at+' · '+a.action+' · '+a.detail)}}
+let fuelReadingRows,fuelReadingCache;
+function savedFuelReading(r){
+ if(rows!==fuelReadingRows){fuelReadingRows=rows;fuelReadingCache=Trucking.fuelReadings(rows);}
+ return fuelReadingCache.get(r.id);
+}
+function entryInfo(p,r){if(r.fuel){
+ const f=r.fuel,odometer=Number.isSafeInteger(f.odometer)&&f.odometer>=0?f.odometer.toLocaleString('en-US')+' mi':'unavailable';
+ el(p,'p','Truck '+r.vehicle+' · Odometer '+odometer+' · '+f.gallons+' gal @ USD '+f.price+'/gal · '+Trucking.fuelEconomyLabel(savedFuelReading(r)));
+ }el(p,'p',[r.date,r.trade,labels[F.kind(r)],r.party,r.method,r.ref,r.billKey].filter(Boolean).join(' · '));if(r.note)el(p,'p',r.note);if(r.splits)for(const s of r.splits)el(p,'p',s.category+' · '+labels[s.classification]+' · '+money(s.cents));for(const a of r.receipts||[])button(p,'Download '+a.name,()=>downloadData(a));if(r.audit?.length){const details=el(p,'details');el(details,'summary','Audit history');for(const a of r.audit)el(details,'p',a.at+' · '+a.action+' · '+a.detail)}}
 function entryActions(p,r,close){
  if(r.id.startsWith('payment-')){
   el(p,'small','Generated from a paid quote. Correct the whole receipt, not individual categories.');
@@ -30,11 +38,12 @@ function entryActions(p,r,close){
   }finally{busy=false}});del.className='danger-action';return;
  }
  if(F.linkedForDeletion(r,profile,rows)){if(F.canDeleteMistake(r,profile,rows)){const del=button(p,'Delete correction pair',()=>removeMistakenEntry(r,close));del.className='danger-action';return;}el(p,'small',r.id.startsWith('payment-')?'Generated from a paid quote. Manage in Quotes.':r.sign===-1?'Reversal of '+r.reversalOf:rows.some(x=>x.reversalOf===r.id)?'This transaction has been reversed.':'Linked transaction. Correct it in the original module to preserve reconciliation.');return;}
+if(r.fuel&&r.source==='trucking-fuel')button(p,'Edit fuel purchase',()=>{close?.();fuelEditor(r)});
 const del=button(p,'Delete entry',()=>removeMistakenEntry(r,close));del.className='danger-action';
 button(p,'Reverse',async()=>{const d=prompt('Reversal date (YYYY-MM-DD)',today());if(!d)return;if(!F.day(d)||d<r.date||d>today())throw Error('Reversal date must be between original date and today.');if(!confirm('Record a reversing entry? Original will remain in history.'))return;if(F.linkedForDeletion(r,profile,rows))throw Error('Linked or already reversed transaction.');await save([...rows,F.reverse(r,d,id())]);close?.();render()});}
 async function removeMistakenEntry(r,close){const ids=F.deletionIds(r,profile,rows);const detail=ids.length===2?'Permanently delete the mistaken original entry and its correction? Both records will disappear and totals will stay the same.':('Permanently delete this '+r.category+' entry for '+money(r.cents)+'? This cannot be undone. '+(r.fuel?'Other fuel items at this stop are unchanged.':'No money will be refunded.'));if(!confirm(detail))return;await save(F.deleteMistake(r,profile,rows));close?.();render();feedback.textContent='Mistaken entry permanently deleted.';}
 function openEntry(r){if(!r.fuel&&!F.linkedForDeletion(r,profile,rows))return editor(r);const d=entryDialog('Entry details');el(d,'h3',r.category+' · '+money(r.cents*(r.sign||1)));entryInfo(d,r);entryActions(d,r,()=>d.close());if(r.id.startsWith('payment-')){const a=el(d,'a','Open Quotes');a.href='quotes.html?quote='+encodeURIComponent(r.ref)}button(d,'Close',()=>d.close());d.showModal()}
-function record(p,r){const b=section(p,'');b.classList.add('ledger-tap-card');const h=b.querySelector('h2');const open=button(h,r.category+' · '+money(r.cents*(r.sign||1)),()=>openEntry(r));open.className='ledger-row-open';entryInfo(b,r);const corrected=rows.some(x=>x.reversalOf===r.id&&x.sign===-1);if(r.sign===-1||corrected){el(b,'small',F.canDeleteMistake(r,profile,rows)?'Mistaken entry correction pair.':'Reversal — retained for audit history.');if(F.canDeleteMistake(r,profile,rows)){const del=button(b,'Delete correction pair',()=>removeMistakenEntry(r));del.className='danger-action';}}else if(F.canDeleteMistake(r,profile,rows)){const actions=el(b,'div');actions.className='actions';if(!r.fuel)button(actions,'Edit',()=>openEntry(r));const del=button(actions,'Delete entry',()=>removeMistakenEntry(r));del.className='danger-action';}else if(r.id.startsWith('payment-'))button(b,'Manage payment',()=>openEntry(r));b.addEventListener('click',e=>{if(!e.target.closest('button,a,input,select,textarea,summary,details'))openEntry(r)});}
+function record(p,r){const b=section(p,'');b.classList.add('ledger-tap-card');const h=b.querySelector('h2');const open=button(h,r.category+' · '+money(r.cents*(r.sign||1)),()=>openEntry(r));open.className='ledger-row-open';entryInfo(b,r);const corrected=rows.some(x=>x.reversalOf===r.id&&x.sign===-1);if(r.sign===-1||corrected){el(b,'small',F.canDeleteMistake(r,profile,rows)?'Mistaken entry correction pair.':'Reversal — retained for audit history.');if(F.canDeleteMistake(r,profile,rows)){const del=button(b,'Delete correction pair',()=>removeMistakenEntry(r));del.className='danger-action';}}else if(F.canDeleteMistake(r,profile,rows)){const actions=el(b,'div');actions.className='actions';if(r.fuel&&r.source==='trucking-fuel')button(actions,'Edit fuel purchase',()=>fuelEditor(r));else if(!r.fuel)button(actions,'Edit',()=>openEntry(r));const del=button(actions,'Delete entry',()=>removeMistakenEntry(r));del.className='danger-action';}else if(r.id.startsWith('payment-'))button(b,'Manage payment',()=>openEntry(r));b.addEventListener('click',e=>{if(!e.target.closest('button,a,input,select,textarea,summary,details'))openEntry(r)});}
 function downloadData(a){const link=document.createElement('a');link.href=a.data;link.download=a.name;link.click()}
 
 function splitEditor(parent,amount,classification,category,existing){
@@ -74,20 +83,61 @@ function splitEditor(parent,amount,classification,category,existing){
     return lines;
   };
 }
-function fuelEditor(){
- const d=entryDialog('Add Fuel'),p=el(d,'div');p.id='finance-editor';p.className='fuel-entry';const data=Trucking.state(profile);
+function fuelEditor(original=null){
+ const d=entryDialog(original?'Edit fuel purchase':'Add Fuel'),p=el(d,'div');p.id='finance-editor';p.className='fuel-entry';
+ const data=Trucking.state(profile),fuel=original?.fuel;
  if(!data.trucks.length){el(p,'p','Add a truck before recording fuel.');const link=el(p,'a','Manage trucks');link.href='trucking.html?tab=fleet';button(p,'Cancel',()=>d.close());d.showModal();return;}
- const f={truckId:input(p,'Truck',data.trucks.length===1?data.trucks[0].id:'','text',[['','Choose truck'],...data.trucks.map(t=>[t.id,t.name])]),date:input(p,'Date',today(),'date'),location:input(p,'Location'),dieselGallons:input(p,'Diesel gallons','','number'),dieselPrice:input(p,'Diesel price ($/gal)','','number')};
- const dieselMPG=input(p,'Diesel MPG','','number');dieselMPG.readOnly=true;
- f.defGallons=input(p,'DEF gallons','','number');f.defPrice=input(p,'DEF price ($/gal)','','number');const defMPG=input(p,'DEF MPG','','number');defMPG.readOnly=true;
- f.odometer=input(p,'Truck odometer','','number');f.loadId=input(p,'Load number','','text',[['','No load / unassigned']]);
- for(const k of ['dieselGallons','dieselPrice','defGallons','defPrice']){f[k].step='any';f[k].min='0';f[k].inputMode='decimal';}f.odometer.step='1';f.odometer.min='0';f.odometer.inputMode='numeric';f.date.max=today();
- const status=el(p,'p');status.setAttribute('aria-live','polite');const values=()=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.value.trim()]));
- function choices(){const previous=f.loadId.value,t=data.trucks.find(x=>x.id===f.truckId.value);f.loadId.replaceChildren(new Option('No load / unassigned',''));for(const l of data.loads.filter(x=>x.kind==='record'&&x.truck===t?.name))f.loadId.add(new Option(l.number,l.id));if([...f.loadId.options].some(x=>x.value===previous))f.loadId.value=previous;recalc();}
- function recalc(){const t=data.trucks.find(x=>x.id===f.truckId.value);const old=t?Trucking.currentMileage(t,data,rows):null;const n=f.odometer.value===''?null:Number(f.odometer.value),m=old!==null&&n!==null&&Number.isSafeInteger(n)&&n>=old?n-old:null;for(const [field,g] of [[dieselMPG,f.dieselGallons],[defMPG,f.defGallons]])field.value=m>0&&Number(g.value)>0?(m/Number(g.value)).toFixed(2):'';const total=Number(f.dieselGallons.value)*Number(f.dieselPrice.value)+Number(f.defGallons.value)*Number(f.defPrice.value);status.textContent='Previous odometer: '+(old===null?'Not recorded':old.toLocaleString('en-US'))+' · Miles since previous reading: '+(m===null?'Not available':m.toLocaleString('en-US'))+' · Purchase total: '+money(Math.round(total*100));}
- f.truckId.onchange=choices;for(const [k,v] of Object.entries(f))if(k!=='truckId')v.oninput=recalc;choices();
- el(p,'small','MPG is an estimate based on gallons purchased and miles since the previous odometer reading. Partial fills and separate DEF stops may not reflect actual consumption. Enter purchases in odometer order. Do not post a charge already recorded in a settlement.');
- button(p,'Save fuel purchase',async()=>{const q=Trucking.fuelPurchase(values(),data,rows,today(),id);if(q.added.some(r=>F.duplicate(r,all())||rows.some(x=>x.sign!==-1&&!rows.some(y=>y.reversalOf===x.id)&&x.vehicle===r.vehicle&&x.date===r.date&&F.kind(x)==='expense'&&x.category===r.category&&x.cents===r.cents))&&!confirm('Possible matching fuel expense already exists. Confirm this is a separate purchase, not a duplicate.'))return;await save([...rows,...q.added]);d.close();tab='ledger';render();feedback.textContent='Fuel saved. Truck mileage updated.';});button(p,'Cancel',()=>d.close());d.showModal();
+ const truckId=original?data.trucks.find(t=>fuel.truckId?t.id===fuel.truckId:t.name===original.vehicle||t.id===original.vehicle)?.id||'':data.trucks.length===1?data.trucks[0].id:'';
+ const f={truckId:input(p,'Truck',truckId,'text',[['','Choose truck'],...data.trucks.map(t=>[t.id,t.name])]),date:input(p,'Date',original?.date||today(),'date'),location:input(p,'Location',original?.party||'')};
+ const products=[];
+ for(const [label,k] of [['Diesel','diesel'],['DEF','def']]){
+  if(original&&original.category!==label)continue;
+  const gallons=f[k+'Gallons']=input(p,label+' gallons',fuel?.gallons??'','number');
+  const price=f[k+'Price']=input(p,label+' price ($/gal)',fuel?.price??'','number');
+  for(const control of [gallons,price]){control.step='any';control.min='0';control.inputMode='decimal';}
+  const full=f[k+'Full']=input(p,label+' filled to full?','','checkbox');
+  full.checked=fuel?.filledToFull===true;
+  const mpg=input(p,label+' MPG','','text');mpg.readOnly=true;mpg.placeholder='Awaiting baseline';
+  products.push({label,gallons,price,mpg});
+ }
+ f.odometer=input(p,'Truck odometer',fuel?.odometer??'','number');f.loadId=input(p,'Load number','','text',[['','No load / unassigned']]);
+ f.odometer.step='1';f.odometer.min='0';f.odometer.inputMode='numeric';f.date.max=today();
+ const status=el(p,'p');status.setAttribute('aria-live','polite');
+ const values=()=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.type==='checkbox'?v.checked:v.value.trim()]));
+ function choices(loadId=f.loadId.value){
+  const t=data.trucks.find(x=>x.id===f.truckId.value);
+  f.loadId.replaceChildren(new Option('No load / unassigned',''));
+  for(const l of data.loads.filter(x=>x.kind==='record'&&x.truck===t?.name))f.loadId.add(new Option(l.number,l.id));
+  if([...f.loadId.options].some(x=>x.value===loadId))f.loadId.value=loadId;
+  recalc();
+ }
+ function recalc(){
+  const input=values(),others=original?rows.filter(r=>r.id!==original.id):rows;
+  const total=products.reduce((n,x)=>n+Math.round(Number(x.gallons.value)*Number(x.price.value)*100),0);
+  status.textContent='Purchase total: '+money(total);
+  for(const product of products)product.mpg.value='';
+  try{
+   const draft=Trucking.fuelPurchase(input,data,rows,today(),id,original);
+   const readings=Trucking.fuelReadings([...others,...draft.added],data.trucks.find(t=>t.id===input.truckId));
+   for(const product of products){
+    const row=draft.added.find(r=>r.category===product.label);
+    if(row)product.mpg.value=Trucking.fuelEconomyLabel(readings.get(row.id));
+   }
+  }catch{/* Incomplete drafts have no preview. Validation runs on Save. */}
+ }
+ f.truckId.onchange=()=>choices();
+ for(const [k,v] of Object.entries(f))if(k!=='truckId')v.oninput=recalc;
+ choices(fuel?.loadId);
+ el(p,'small','Check “filled to full” only when you fill that tank completely. MPG appears after two confirmed full fills with odometer readings. You can save an expense without an odometer reading.');
+ button(p,original?'Save fuel changes':'Save fuel purchase',async()=>{
+  if(original&&(!rows.some(r=>r.id===original.id)||F.linkedForDeletion(original,profile,rows)))throw Error('This transaction is unavailable, linked or reversed.');
+  const q=Trucking.fuelPurchase(values(),data,rows,today(),id,original),others=all().filter(r=>r.id!==original?.id);
+  const reversals=new Set(others.filter(r=>r.sign===-1).map(r=>r.reversalOf));
+  const duplicate=q.added.some(r=>(!original||r.cents!==original.cents||r.date!==original.date||r.vehicle!==original.vehicle)&&(F.duplicate(r,others)||others.some(x=>x.sign!==-1&&!reversals.has(x.id)&&x.vehicle===r.vehicle&&x.date===r.date&&F.kind(x)==='expense'&&x.category===r.category&&x.cents===r.cents)));
+  if(duplicate&&!confirm('Possible matching fuel expense already exists. Confirm this is a separate purchase.'))return;
+  await save(original?rows.map(r=>r.id===original.id?q.added[0]:r):[...rows,...q.added]);
+  d.close();tab='ledger';render();feedback.textContent=original?'Fuel purchase updated.':'Fuel purchase saved.';
+ });button(p,'Cancel',()=>d.close());d.showModal();
 }
 function editor(r={},bill=null,quick=''){if(quick==='fuel'&&profile?.job==='truck')return fuelEditor();if(r.id&&(r.fuel||F.linkedForDeletion(r,profile,rows)))return openEntry(r);const d=entryDialog(r.id?'Edit entry':quick==='fuel'?'Add Fuel':quick==='expense'?'Add expense':'New entry');const p=el(d,'div');p.id='finance-editor';const classification=input(p,'Accounting classification',F.kind(r.type?r:{type:'Expense'}),'text',classes);const category=input(p,'Category (custom allowed)',r.category||bill?.name||'');const amount=input(p,'Amount ($)',r.cents?dollars(r.cents):bill?.amount??'');const date=input(p,'Transaction date',r.date||today(),'date');
 amount.inputMode='decimal';

@@ -128,11 +128,11 @@ function dashboard(){
   }
   if(state.job==='truck'){
     const n=el(content,'section');n.className='card retention-widget';n.dataset.cardId='fleet-fuel-economy';el(n,'h2','Fleet fuel economy');
-    const from=report.current.from,to=report.current.to,fmt=v=>v===null?'Not available':v.toFixed(2)+' MPG',company=Trucking.fuelEconomy(rows,null,from,to);
+    const from=report.current.from,to=report.current.to,fmt=Trucking.fuelEconomyLabel,company=Trucking.fuelEconomy(rows,null,from,to);
     el(n,'small',from+' – '+to+' · recorded fuel purchases');
-    const grid=el(n,'div');grid.className='retention-metrics';metric(grid,'Company average diesel MPG',fmt(company.diesel.mpg));metric(grid,'Company average DEF MPG',fmt(company.def.mpg));
-    const list=el(n,'details');el(list,'summary','MPG by truck');for(const t of state.trucking?.trucks||[]){const e=Trucking.fuelEconomy(rows,t,from,to),line=el(list,'p');el(line,'strong',t.name+' · ');line.append('Diesel '+fmt(e.diesel.mpg)+' · DEF '+fmt(e.def.mpg));}
-    el(n,'small','Weighted purchase-based averages: matched miles divided by gallons for each fuel type. Missing odometer baselines are excluded. Partial fills and separate DEF stops can affect estimates.');
+    const grid=el(n,'div');grid.className='retention-metrics';metric(grid,'Company average diesel MPG',fmt(company.diesel));metric(grid,'Company average DEF MPG',fmt(company.def));
+    const list=el(n,'details');el(list,'summary','MPG by truck');for(const t of state.trucking?.trucks||[]){const e=Trucking.fuelEconomy(rows,t,from,to),line=el(list,'p');el(line,'strong',t.name+' · ');line.append('Diesel '+fmt(e.diesel)+' · DEF '+fmt(e.def));}
+    el(n,'small','Full-to-full intervals count on the closing fill date. Fleet MPG uses total matched miles and gallons for each fuel type.');
     link(n,'Trucking overview','trucking.html');
   }
   for(const k of pref.order)if(!pref.hidden.includes(k))widget(k);
