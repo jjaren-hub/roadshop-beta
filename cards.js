@@ -303,18 +303,20 @@
       nav.before(select);selectors.set(nav,select);
       select.addEventListener('change',()=>{
         const items=[...nav.children].filter(b=>b.matches('button')&&!b.hidden);
-        const chosen=items[Number(select.value)];
+        const chosen=select.value!==''?items[Number(select.value)]:null;
         if(chosen&&!chosen.disabled)chosen.click();
+        select.value='';
         requestAnimationFrame(()=>{const next=nav.isConnected?selectors.get(nav):document.querySelector('.ek-section-select');next?.focus({preventScroll:true});});
       });
     }
     const selected=buttons.findIndex(active);
     const signature=JSON.stringify(buttons.map(b=>[b.textContent.trim(),b.disabled,active(b)]));
     if(select.dataset.signature!==signature){
-      select.replaceChildren(...buttons.map((b,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=b.textContent.trim();o.disabled=b.disabled;return o;}));
+      const current=document.createElement('option');current.value='';current.disabled=true;current.textContent='Section: '+buttons[selected>=0?selected:0].textContent.trim();
+      select.replaceChildren(current,...buttons.map((b,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=b.textContent.trim();o.disabled=b.disabled;return o;}));
       select.dataset.signature=signature;
     }
-    select.value=String(selected>=0?selected:0);nav.classList.add('ek-compact-source');
+    select.value='';nav.classList.add('ek-compact-source');
   }
   function refresh(){
     if(document.body.hasAttribute('data-auth-pending'))return;

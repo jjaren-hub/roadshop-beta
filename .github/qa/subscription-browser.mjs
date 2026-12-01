@@ -397,7 +397,7 @@ try {
   for(const [field,value] of [['Load number','BLOCKED-LOAD'],['Pickup city','QA city'],['Delivery city','QA destination'],['Contract loaded miles','50'],['Linehaul rate ($/loaded mile)','2'],['Fuel surcharge ($/loaded mile)','0']])await label(field).fill(value);
   await press('Save load');
   await awaitDenied(page.locator('#truck-feedback'));
-  await press('Maintenance & escrow');
+  await page.locator('.ek-section-select').selectOption({label:'Maintenance & escrow'});
   await label('Cost ($)').fill('5');
   await press('Save maintenance record');
   await awaitDenied(page.locator('#truck-feedback'));
