@@ -98,7 +98,7 @@ function dashboard(){
   const money=n=>cash(n/100),report=Retention.report(state,rows,today,pref.period),notices=Retention.reminders(state,rows,today);
   const q=forecast(state,today),assumptions=state.operating[state.job]||{};
   const commercial=window.RoadCommercial?.status;logo(content);const titleRow=el(content,'div');titleRow.className='dashboard-title-row';el(titleRow,'h1',p.business);const subscription=el(titleRow,'a','Subscription');subscription.className='dashboard-subscription-link';subscription.href='subscribe.html';if(commercial?.announcement)el(content,'p',commercial.announcement);if(commercial&&!RoadCommercial.access(commercial))el(content,'p','Subscription inactive. Your records are available for viewing and export; new writes require an eligible plan.');el(content,'p',[mod.label,p.subtype].filter(Boolean).join(' · '));
-  const nav=el(content,'div');nav.className='actions workspace-nav dashboard-nav';
+  const quick=el(content,'details');el(quick,'summary','Quick shortcuts');const nav=el(quick,'div');nav.className='actions workspace-nav dashboard-nav';
   const links=dashboardLinks(commercial);
   const link=(parent,s,url,tool)=>{const a=el(parent,'a',s);a.href=url;if(tool)a.dataset.tool=tool;};
   for(const [k,label,url] of links)if(!['billing','support','admin'].includes(k)&&!pref.quickHidden.includes(k)&&!(k==='quotes'&&state.hidden.includes('quotes'))&&!(state.job==='truck'&&k==='quotes'))link(nav,label,url,k);

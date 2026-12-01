@@ -136,7 +136,7 @@
         links.hidden=!open;
         chevron.textContent=open?'⌄':'›';
       }
-      setOpen(active || (name==='Business' && route==='ledger' && !new URLSearchParams(location.search).has('settings')));
+      setOpen(active || name==='Business');
       heading.addEventListener('click',()=>setOpen(links.hidden));
     }
     group.append(heading,links);
@@ -244,9 +244,9 @@
     guide.setAttribute('aria-label','User Guide (opens in a new tab)');
     const external=make('span','ek-side-guide-external','↗');external.setAttribute('aria-hidden','true');guide.append(external);
     panel.append(guide);
-    const business=[['Overview','workspace.html?home=1']];
+    const business=[['Dashboard','workspace.html?home=1']];
     if(ready){
-      business.push(['Money & transactions','finance.html']);
+      business.push(['Finances','finance.html'],['Classic ledger','ledger.html?ledger']);
       if(profile.job==='truck')business.push(['Trucking','trucking.html']);
       if(profile.job==='mechanic')business.push(['Mechanic workspace','mechanic.html'],['Quotes & invoices','quotes.html']);
       if(flags?.reports!==false)business.push(['Reports','reports.html']);
@@ -256,12 +256,26 @@
     const canEditBusiness=ready&&!BookStore.readOnly;
     if(canEditBusiness)business.push(['Dashboard settings','workspace.html?settings=dashboard'],['Current business settings','workspace.html?settings=1']);
     addGroup(panel,'Business',business);
-    addGroup(panel,'Account',[['My account / businesses','account.html?switch=1'],['Subscription & billing','billing.html'],['Backups & recovery','backup.html'],['Customer support','support.html']]);
+    addGroup(panel,'Account',[['Switch business / account','account.html?switch=1'],['Subscription & billing','billing.html'],['Backups & recovery','backup.html'],['Customer support','support.html']]);
     addGroup(panel,'Settings',[['App settings','ledger.html?ledger&settings=1']]);
     document.body.classList.toggle('ek-business-settings-in-sidebar',canEditBusiness);
     addGroup(panel,'Legal',[['Privacy Policy','privacy.html'],['Terms of Service','terms.html']]);
-    const close=()=>{side.classList.remove('ek-side-open');toggle.setAttribute('aria-expanded','false');toggle.textContent='☰ Menu';};
-    toggle.addEventListener('click',()=>{const open=side.classList.toggle('ek-side-open');toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'✕ Close':'☰ Menu';});
+    // Retain the real logout handler, including workspace draft flushing.
+    const originalLogout=document.getElementById('signout');
+    if(modules.has(route)&&originalLogout&&!originalLogout.hidden){
+      const logout=make('button','ek-side-link ek-side-logout','Log out');logout.type='button';logout.onclick=()=>originalLogout.click();panel.append(logout);
+    }
+    if(modules.has(route)&&ready){
+      const topNav=document.querySelector('.workspace-heading .workspace-nav')||document.querySelector('main > .workspace-nav');
+      if(topNav){
+        const safe=[...topNav.children].every(n=>n.matches('a[href],button#signout,button#account'));
+        if(safe&&(!originalLogout||!originalLogout.hidden))topNav.classList.add('ek-redundant-nav');
+      }
+    }
+    const shade=make('div','ek-side-shade');shade.hidden=true;side.append(shade);
+    const close=()=>{side.classList.remove('ek-side-open');shade.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.textContent='☰ Menu';};
+    shade.addEventListener('click',close);
+    toggle.addEventListener('click',()=>{const open=side.classList.toggle('ek-side-open');toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'✕ Close':'☰ Menu';shade.hidden=!open;});
     side.addEventListener('keydown',e=>{if(e.key==='Escape'&&side.classList.contains('ek-side-open')){close();toggle.focus();}});
     panel.addEventListener('click',e=>{if(e.target.closest('a'))close();});
     document.body.insertBefore(side,document.body.firstChild);
@@ -271,4 +285,46 @@
   const member=document.getElementById('member');
   if(member)new MutationObserver(build).observe(member,{attributes:true,attributeFilter:['hidden']});
   build();
+})();
+
+// V2.2 compact module navigation. Keep original controls and event handlers intact.
+(() => {
+  const selectors = new WeakMap();
+  const active = b => b.matches('[aria-current="page"],[aria-current="true"],[aria-pressed="true"]');
+  function sync(nav) {
+    if(!nav.isConnected || !document.body.classList.contains('ek-sidebar-layout'))return;
+    const buttons = [...nav.children].filter(b=>b.matches('button')&&!b.hidden);
+    let select=selectors.get(nav);
+    if(!buttons.length||[...nav.children].some(b=>!b.matches('button'))){if(select)select.remove();selectors.delete(nav);nav.classList.remove('ek-compact-source');return;}
+    const label=nav.getAttribute('aria-label')||'Module';
+    if(!select){
+      select=document.createElement('select');select.className='ek-section-select';
+      select.setAttribute('aria-label',label+' section');
+      nav.before(select);selectors.set(nav,select);
+      select.addEventListener('change',()=>{
+        const items=[...nav.children].filter(b=>b.matches('button')&&!b.hidden);
+        const chosen=items[Number(select.value)];
+        if(chosen&&!chosen.disabled)chosen.click();
+        requestAnimationFrame(()=>{const next=nav.isConnected?selectors.get(nav):document.querySelector('.ek-section-select');next?.focus({preventScroll:true});});
+      });
+    }
+    const selected=buttons.findIndex(active);
+    const signature=JSON.stringify(buttons.map(b=>[b.textContent.trim(),b.disabled,active(b)]));
+    if(select.dataset.signature!==signature){
+      select.replaceChildren(...buttons.map((b,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=b.textContent.trim();o.disabled=b.disabled;return o;}));
+      select.dataset.signature=signature;
+    }
+    select.value=String(selected>=0?selected:0);nav.classList.add('ek-compact-source');
+  }
+  function refresh(){
+    if(document.body.hasAttribute('data-auth-pending'))return;
+    document.querySelectorAll('.ek-section-select').forEach(select=>{if(!select.nextElementSibling?.matches('.module-nav'))select.remove();});
+    document.querySelectorAll('.module-nav').forEach(sync);
+  }
+  let queued=false;
+  const schedule=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;refresh()})};
+  new MutationObserver(records=>{
+    if(records.some(r=>r.type==='attributes'?r.target.matches('body,.module-nav > button'):r.target.matches?.('.module-nav')||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches('.module-nav')||n.querySelector('.module-nav')))))schedule();
+  }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-auth-pending','class','aria-current','aria-pressed','disabled','hidden']});
+  refresh();
 })();

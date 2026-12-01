@@ -411,3 +411,18 @@ html .ek-quick-backup{min-width:44px;min-height:44px;padding:4px;font-size:20px;
 .ledger-toolbar .actions{gap:8px}
 .ledger-toolbar .actions>button{white-space:nowrap}
 @media(max-width:450px){.ledger-toolbar{gap:6px}.ledger-toolbar .actions{gap:5px}.ledger-toolbar .actions>button{font-size:14px;padding:7px 8px;min-height:44px}.ledger-toolbar h2{margin-block:12px}}
+
+/* V2.2 Beta: compact navigation; bottom quick actions remain unchanged. */
+html body.ek-sidebar-layout .ek-redundant-nav,
+html body.ek-sidebar-layout .ek-compact-source{display:none!important}
+html .ek-section-select{display:block;width:100%;min-width:0;max-width:100%;min-height:44px;margin:8px 0 16px;padding:9px 12px;font-size:16px;font-weight:650;border-radius:8px;background:var(--ek-input);color:var(--ek-text);border:1px solid var(--ek-line)}
+html .ek-side-logout{width:100%;text-align:left;color:var(--ek-negative);background:transparent;border:0;margin-top:8px}
+.ek-side-shade[hidden]{display:none!important}
+@media(max-width:959px){
+ .ek-sidebar{z-index:35}
+ .ek-side-top{position:relative;z-index:2;background:var(--ek-surface)}
+ .ek-sidebar .ek-side-panel{position:absolute;top:100%;right:0;width:min(360px,100vw);max-height:calc(100dvh - 80px);padding:12px 16px 24px;background:var(--ek-surface);border:1px solid var(--ek-line);border-radius:0 0 0 12px;box-shadow:0 16px 40px #0005;z-index:2}
+ .ek-side-shade{position:fixed;inset:0;background:#0008;z-index:1}
+}
+@media(min-width:960px){.ek-side-shade{display:none!important}}
+@media print{.ek-section-select,.ek-side-shade{display:none!important}}

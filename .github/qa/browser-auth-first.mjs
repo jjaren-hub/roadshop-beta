@@ -33,6 +33,15 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
   if(!offlineFixture&&req.url().startsWith(root)&&reason!=='net::ERR_ABORTED')errors.push('App request failed '+reason+' '+new URL(req.url()).pathname);
  });
  const localSpaces=()=>page.evaluate(owner=>LocalBooks.list(owner),uid);
+  async function dashboardNav(){
+    const menu=page.locator('.ek-side-toggle');if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')==='false')await menu.click();
+    await page.locator('#ek-side-panel').getByRole('link',{name:'Dashboard',exact:true}).click();
+  }
+  async function section(name){
+    const selector=page.locator('.ek-section-select');await selector.waitFor();
+    await selector.selectOption({label:name});
+    await page.waitForFunction(n=>document.querySelector('.ek-section-select option:checked')?.textContent===n,name);
+  }
  await page.goto(root);await page.getByRole('heading',{name:'Know your numbers. Own your success.'}).waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await page.locator('script[src*="cloud/"]').count(),0);const getStarted=page.getByRole('link',{name:'Get started'}).first();const subscriptionEntry=(await getStarted.getAttribute('href'))==='subscribe.html';await getStarted.click();if(subscriptionEntry)await page.getByRole('link',{name:'Create account',exact:true}).click();await page.getByRole('heading',{name:'Create your EarnKeep account'}).waitFor();await page.locator('#guest').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark');assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(16, 22, 23)');await page.evaluate(()=>RoadTheme.set('light'));assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark');assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(16, 22, 23)');assert.equal(await page.evaluate(()=>RoadTheme.get()),'light');await page.reload();await page.locator('#guest').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark');assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('button[value=signup]')).backgroundColor),'rgb(192, 233, 120)');
  await page.goto(root+'finance.html');await page.waitForURL(url=>/\/account(?:\.html)?$/.test(url.pathname));await page.locator('#guest').waitFor();
  await page.locator('#email').fill(user.email);await page.locator('#password').fill('fictional-password');if(job==='other'){
@@ -68,9 +77,10 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
   await widget.getByText(new RegExp('^Week of '+observation.week)).waitFor();
   assert.equal(await widget.getByText(/Refresh unavailable/).count(),0);
  }
- if(job==='mechanic'){await page.getByRole('heading',{name:'Profit & loss',exact:true}).waitFor();await page.getByRole('link',{name:'Dashboard',exact:true}).click();}
+ if(job==='mechanic'){await page.getByRole('heading',{name:'Profit & loss',exact:true}).waitFor();await dashboardNav();}
  await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'light');assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(244, 246, 242)');await page.evaluate(()=>RoadTheme.set('dark'));assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(16, 22, 23)');assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].job,job);assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].complete,true);
- const shortcut=await page.locator('#content .dashboard-nav a[data-tool=finance]').first().evaluate(a=>({height:a.getBoundingClientRect().height,bg:getComputedStyle(a).backgroundColor,fg:getComputedStyle(a).color}));assert(shortcut.height>=38&&shortcut.height<=48);assert.equal(shortcut.bg,'rgb(192, 233, 120)');assert.equal(shortcut.fg,'rgb(21, 32, 12)');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.getByText('Quick shortcuts',{exact:true}).click();
+  const shortcut=await page.locator('#content .dashboard-nav a[data-tool=finance]').first().evaluate(a=>({height:a.getBoundingClientRect().height,bg:getComputedStyle(a).backgroundColor,fg:getComputedStyle(a).color}));assert(shortcut.height>=38&&shortcut.height<=48);assert.equal(shortcut.bg,'rgb(192, 233, 120)');assert.equal(shortcut.fg,'rgb(21, 32, 12)');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.equal((await page.getByRole('link',{name:'Trucking tools',exact:true}).count())>0,job==='truck');assert.equal((await page.getByRole('link',{name:'Mechanic tools',exact:true}).count())>0,job==='mechanic');
  async function businessSettings(){
    const menu=page.locator('.ek-side-toggle');await page.locator('#ek-side-panel').waitFor({state:'attached'});
@@ -85,7 +95,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  await page.getByRole('heading',{name:'Business profile',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>state.step),1);
  await page.getByRole('link',{name:'Open ledger',exact:true}).click();
- await page.getByRole('link',{name:'Dashboard',exact:true}).click();
+ await dashboardNav();
  await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();
  await businessSettings();
  await page.getByRole('heading',{name:'Business profile',exact:true}).waitFor();
@@ -131,7 +141,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await page.getByRole('heading',{name:'Quotes',exact:true}).waitFor();assert.equal(await page.locator('#detailedOrder').isVisible(),false);
  }
  await page.goto(root+'finance.html?tab=bills');await page.getByRole('button',{name:'Add recurring bill'}).waitFor();
- await page.getByRole('button',{name:'Transactions',exact:true}).click();
+ await section('Transactions');
  for(const [category,amount] of [['Fixture supplies','40.50'],['Fixture rent','100']]){
    await page.getByRole('button',{name:'Add transaction'}).click();
    await page.getByLabel('Category (custom allowed)').fill(category);await page.getByLabel('Amount ($)',{exact:true}).fill(amount);
@@ -156,7 +166,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  const button=name=>page.getByRole('button',{name,exact:true});
  async function checkQuoteActions(expected){const group=page.getByRole('group',{name:'Add quote charges',exact:true});await group.waitFor();const original=page.viewportSize();for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});const g=await group.evaluate(n=>{const b=n.getBoundingClientRect();return {display:getComputedStyle(n).display,columns:getComputedStyle(n).gridTemplateColumns.split(' ').length,width:b.width,left:b.left,right:b.right,items:[...n.querySelectorAll('button:not([hidden])')].map(x=>{const r=x.getBoundingClientRect();return {width:r.width,height:r.height,left:r.left,right:r.right,top:r.top}})}});assert.equal(g.display,'grid');assert.equal(g.columns,2);assert.equal(g.items.length,expected);assert(g.items.every(x=>x.height>=44&&x.left>=g.left-1&&x.right<=g.right+1));assert(Math.abs(g.items[0].width-g.items[1].width)<1);assert(Math.abs(g.items[0].top-g.items[1].top)<1);if(expected===5){assert(Math.abs(g.items[2].width-g.items[3].width)<1);assert(Math.abs(g.items[2].top-g.items[3].top)<1);assert(Math.abs(g.items[4].width-g.width)<1);assert(g.items[4].top>g.items[3].top)}}await page.setViewportSize(original)}
- async function checkNav(selector){const result=await page.locator(selector).first().evaluate(n=>{const a=[...n.children].filter(x=>!x.hidden&&x.matches('a,button'));return {display:getComputedStyle(n).display,columns:getComputedStyle(n).gridTemplateColumns.split(' ').length,widths:a.map(x=>x.getBoundingClientRect().width),height:a.map(x=>x.getBoundingClientRect().height),active:a.filter(x=>x.matches('[aria-current=page],[aria-pressed=true]')).map(x=>getComputedStyle(x).backgroundColor),screen:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth}});assert.equal(result.display,'grid');assert.equal(result.columns,result.screen<600?2:3);assert(result.widths.length>0);assert(Math.max(...result.widths)-Math.min(...result.widths)<1);assert(result.height.every(h=>h>=38));assert(result.active.every(c=>c==='rgb(192, 233, 120)'));assert(!result.overflow)}
+  async function checkNav(selector){const n=page.locator(selector).first();const select=page.locator('.ek-section-select');await select.waitFor();assert.equal(await n.isVisible(),false);assert(await select.evaluate(x=>x.getBoundingClientRect().height>=44&&document.documentElement.scrollWidth<=innerWidth));assert.equal(await select.locator('option').count(),await n.locator('button').count());assert.equal(await select.locator('option:checked').textContent(),await n.locator('button[aria-current=page],button[aria-pressed=true]').textContent());}
  if(job==='truck'){
    await page.goto(root+'backup.html');await page.getByText('Last verified external backup: Never',{exact:true}).waitFor();
    const pw='fictional encrypted backup password';
@@ -220,7 +230,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  await page.evaluate(key=>localStorage.setItem(key,JSON.stringify({version:'old-version',acceptedAt:new Date().toISOString()})),key);
  await page.reload();await gate.waitFor();assert(await button('Accept & Continue').isDisabled());
  await ack.check();await button('Accept & Continue').click();
- await button('Reports & checklist').click();
+ await section('Reports & checklist');
  if(job==='truck'){
    for(const name of ['Download accountant summary CSV','Download detailed ledger CSV']){
      const downloading=page.waitForEvent('download');await button(name).click();
@@ -258,8 +268,8 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    assert.deepEqual((await localSpaces())[0].books['roadshop-ledger-v1'],ledgerBeforeReconciliation);
  }
  if(job==='truck'){
-   await page.goto(root+'trucking.html');await page.locator('#truck-controls .module-nav').waitFor();await button('Settlements').click();assert.equal(await page.getByRole('link',{name:/Scan settlement/i}).count(),0);await button('New manual settlement').waitFor();await button('New manual settlement').click();await button('Add settlement line').waitFor();assert.equal(await page.locator('#truck-editor input[type=file]').count(),1);assert.equal(await page.locator('#truck-editor input[accept*="csv"]').count(),0);await page.locator('#truck-editor input[type=file]').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nfixture\n%%EOF')});await page.getByText('Attached: fixture.pdf',{exact:true}).waitFor();await button('Add settlement line').click();await page.getByLabel('Statement description',{exact:true}).fill('Manual fixture line');assert.equal(await page.getByLabel('Statement description',{exact:true}).inputValue(),'Manual fixture line');await button('Cancel').click();await checkNav('#truck-controls .module-nav');await checkNav('main .workspace-nav');await button('Trucks').click();await checkNav('#truck-controls .module-nav');await page.getByLabel('Truck',{exact:true}).fill('Fixture 101');await page.getByLabel('Description / VIN',{exact:true}).fill('Fixture VIN');await page.getByLabel('Starting miles',{exact:true}).fill('123456');assert.equal(await page.getByLabel('Current mileage',{exact:true}).inputValue(),'123456');await button('Save truck').click();
-   await page.getByRole('heading',{name:'Fixture 101',exact:true}).waitFor();assert.equal(await page.getByRole('heading',{name:'Record actual miles and fuel',exact:true}).count(),0);const fixtureTruck=(await localSpaces())[0].books['roadshop-profile-v2'].trucking.trucks.find(t=>t.name==='Fixture 101');assert.equal(fixtureTruck.startingMiles,123456);assert.equal(fixtureTruck.note,'Fixture VIN');await page.evaluate(async owner=>{const [w]=await LocalBooks.list(owner),profile=w.books['roadshop-profile-v2'];profile.trucking.mileage.push({id:crypto.randomUUID(),truck:'Fixture 101',date:Q.today(),loaded:100,deadhead:10,gallons:0,odometer:123566,note:'Historical fixture'});await LocalBooks.write(owner,w.id,w.revision,{...w.books,'roadshop-profile-v2':profile})},uid);await page.reload();await button('Trucks').click();
+   await page.goto(root+'trucking.html');await page.locator('#truck-controls .ek-section-select').waitFor();await section('Settlements');assert.equal(await page.getByRole('link',{name:/Scan settlement/i}).count(),0);await button('New manual settlement').waitFor();await button('New manual settlement').click();await button('Add settlement line').waitFor();assert.equal(await page.locator('#truck-editor input[type=file]').count(),1);assert.equal(await page.locator('#truck-editor input[accept*="csv"]').count(),0);await page.locator('#truck-editor input[type=file]').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nfixture\n%%EOF')});await page.getByText('Attached: fixture.pdf',{exact:true}).waitFor();await button('Add settlement line').click();await page.getByLabel('Statement description',{exact:true}).fill('Manual fixture line');assert.equal(await page.getByLabel('Statement description',{exact:true}).inputValue(),'Manual fixture line');await button('Cancel').click();await checkNav('#truck-controls .module-nav');await checkNav('main .workspace-nav');await section('Trucks');await checkNav('#truck-controls .module-nav');await page.getByLabel('Truck',{exact:true}).fill('Fixture 101');await page.getByLabel('Description / VIN',{exact:true}).fill('Fixture VIN');await page.getByLabel('Starting miles',{exact:true}).fill('123456');assert.equal(await page.getByLabel('Current mileage',{exact:true}).inputValue(),'123456');await button('Save truck').click();
+   await page.getByRole('heading',{name:'Fixture 101',exact:true}).waitFor();assert.equal(await page.getByRole('heading',{name:'Record actual miles and fuel',exact:true}).count(),0);const fixtureTruck=(await localSpaces())[0].books['roadshop-profile-v2'].trucking.trucks.find(t=>t.name==='Fixture 101');assert.equal(fixtureTruck.startingMiles,123456);assert.equal(fixtureTruck.note,'Fixture VIN');await page.evaluate(async owner=>{const [w]=await LocalBooks.list(owner),profile=w.books['roadshop-profile-v2'];profile.trucking.mileage.push({id:crypto.randomUUID(),truck:'Fixture 101',date:Q.today(),loaded:100,deadhead:10,gallons:0,odometer:123566,note:'Historical fixture'});await LocalBooks.write(owner,w.id,w.revision,{...w.books,'roadshop-profile-v2':profile})},uid);await page.reload();await section('Trucks');
    assert.equal(await button('Delete truck Fixture 101').count(),0);const row=button('Edit truck Fixture 101');assert(await row.evaluate(x=>x.getBoundingClientRect().height<=64));await row.click();await page.getByText(/Deletion protected:/).waitFor();assert(await page.getByLabel('Truck',{exact:true}).evaluate(x=>x.readOnly));await page.getByLabel('Description / VIN',{exact:true}).fill('Updated VIN');await page.getByLabel('Starting miles',{exact:true}).fill('123450');await button('Save changes').click();await row.click();assert.equal(await page.getByLabel('Description / VIN',{exact:true}).inputValue(),'Updated VIN');assert.equal(await page.getByLabel('Starting miles',{exact:true}).inputValue(),'123450');assert.equal(await page.getByLabel('Current mileage',{exact:true}).inputValue(),'123566');assert(await page.getByLabel('Current mileage',{exact:true}).evaluate(x=>x.readOnly));await button('Delete truck Fixture 101').click();await page.getByText(/Truck has linked records:/).waitFor();await button('Cancel').click();
    page.once('dialog',d=>d.accept());await button('Remove mileage record').click();await button('Edit truck Fixture 101').click();assert.equal(await page.getByLabel('Truck',{exact:true}).evaluate(x=>x.readOnly),false);page.once('dialog',d=>d.accept());await button('Delete truck Fixture 101').click();await page.getByText('No trucks added yet.').waitFor();
    const fleetToggle=button('Toggle Add truck');
@@ -268,9 +278,9 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    assert.equal(await fleetToggle.getAttribute('aria-expanded'),'false');
    assert.equal(await page.getByLabel('Truck',{exact:true}).isVisible(),false);
    await fleetToggle.click();assert.equal(await page.getByLabel('Truck',{exact:true}).inputValue(),'Unsaved unit');
-   await fleetToggle.click();await page.reload();await button('Trucks').click();
+   await fleetToggle.click();await page.reload();await section('Trucks');
    assert.equal(await fleetToggle.getAttribute('aria-expanded'),'false');await fleetToggle.click();
-   await button('Per diem / IFTA').click();
+   await section('Per diem / IFTA');
    const calendar=page.locator('details[data-card-id=calendar]'),ifta=page.locator('details[data-card-id=ifta]');
    assert(await calendar.evaluate(d=>d.open));assert(!await ifta.evaluate(d=>d.open));
    await ifta.locator('summary').click();assert(await calendar.evaluate(d=>d.open));
@@ -281,13 +291,13 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
      assert((await day.getAttribute('class')).includes('perdiem-'+after));
    }
    await calendar.locator(':scope > summary').click();
-   await page.reload();await button('Per diem / IFTA').click();
+   await page.reload();await section('Per diem / IFTA');
    assert(!await calendar.evaluate(d=>d.open));assert(await ifta.evaluate(d=>d.open));
    console.log('PASS card keyboard, drafts, refresh, simultaneous expansion and calendar day cycle');
    const quoteDate=await page.evaluate(()=>Q.today());
    const seedQuotes=[{id:'Q-123456789abc',trade:'Trucking',issued:quoteDate,expires:quoteDate,shop:'Fixture Trucking',contact:'fixture@example.invalid',customer:'Fixture customer',vehicle:'',description:'Paid service',tax:500,items:[{label:'Service',kind:'labor',qty:100,cost:0,rate:5000}],paid:{date:quoteDate}}];await page.evaluate(async ({owner,quotes})=>{const [w]=await LocalBooks.list(owner);await LocalBooks.write(owner,w.id,w.revision,{...w.books,'roadshop-quotes-v1':quotes})},{owner:uid,quotes:seedQuotes});
    await page.goto(root+'trucking.html');await page.getByText('Revenue: $50.00',{exact:true}).waitFor();await page.getByText('Net profit: -$50.00',{exact:true}).waitFor();await page.getByLabel('Reporting period',{exact:true}).selectOption('year');assert.equal(await page.getByLabel('From',{exact:true}).inputValue(),(await page.getByLabel('Through',{exact:true}).inputValue()).slice(0,4)+'-01-01');await page.getByRole('heading',{name:'Fuel costs',exact:true}).waitFor();await page.getByRole('heading',{name:'Settlements in this period',exact:true}).waitFor();await page.getByRole('heading',{name:'Per diem working records',exact:true}).waitFor();await page.getByLabel('Reporting period',{exact:true}).selectOption('week');await page.getByText('Net profit: -$50.00',{exact:true}).waitFor();assert.equal((await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.id.startsWith('payment-')).length,0);
-   await button('Trucks').click();await page.getByLabel('Truck',{exact:true}).fill('Load fixture truck');await page.getByLabel('Starting miles',{exact:true}).fill('0');await button('Save truck').click();await page.getByRole('heading',{name:'Load fixture truck',exact:true}).waitFor();
+   await section('Trucks');await page.getByLabel('Truck',{exact:true}).fill('Load fixture truck');await page.getByLabel('Starting miles',{exact:true}).fill('0');await button('Save truck').click();await page.getByRole('heading',{name:'Load fixture truck',exact:true}).waitFor();
    await page.getByRole('navigation',{name:'Business navigation'}).getByRole('link',{name:'Add load',exact:true}).click();await page.getByRole('heading',{name:'Add load',exact:true}).waitFor();
    for(const [label,v] of [['Load number','L-100'],['Pickup city','Salt Lake City'],['Comments (optional)','Pickup #00412\nGate 3'],['Delivery city','Denver'],['Contract loaded miles','1000'],['Contract / expected empty miles','100'],['Estimated total driven miles (optional)','1250'],['Linehaul rate ($/loaded mile)','1.45'],['Fuel surcharge ($/loaded mile)','0.56']])await page.getByLabel(label,{exact:true}).fill(v);
    await page.getByText('Total revenue: $2,010.00',{exact:true}).waitFor();await page.getByLabel('Payment method',{exact:true}).selectOption('flat');await page.getByLabel('Total flat load rate ($, all-in)',{exact:true}).fill('2500');await page.getByText('Total revenue: $2,500.00',{exact:true}).waitFor();assert(!(await page.getByLabel('Linehaul rate ($/loaded mile)',{exact:true}).isVisible()));await page.getByLabel('Payment method',{exact:true}).selectOption('mileage');await page.getByText('Total revenue: $2,010.00',{exact:true}).waitFor();assert(!(await page.getByLabel('Total flat load rate ($, all-in)',{exact:true}).isVisible()));const beforeLoad=(await localSpaces())[0].books['roadshop-ledger-v1'].length;
@@ -310,13 +320,13 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await page.goto(root+'trucking.html?tab=loads');await button('View load').click();await page.getByText('Total linked fuel expense: $443.40',{exact:true}).waitFor();
    console.log('PASS diesel and DEF purchase, load links, awaiting baseline and truck odometer');
    await page.goto(root+'finance.html?tab=ledger');const dieselCard=page.locator('#finance-view .ledger-tap-card').filter({has:page.getByRole('button',{name:'Diesel · $425.90',exact:true})});const defCard=page.locator('#finance-view .ledger-tap-card').filter({has:page.getByRole('button',{name:'DEF · $17.50',exact:true})});await dieselCard.getByRole('button',{name:'Delete entry',exact:true}).waitFor();page.once('dialog',d=>d.dismiss());await dieselCard.getByRole('button',{name:'Delete entry',exact:true}).click();assert.equal((await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.reversalOf===fuelRows.find(r=>r.category==='Diesel').id).length,0);page.once('dialog',d=>d.accept());await dieselCard.getByRole('button',{name:'Delete entry',exact:true}).click();await dieselCard.waitFor({state:'detached'});assert.equal((await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.id===fuelRows.find(r=>r.category==='Diesel').id||r.reversalOf===fuelRows.find(r=>r.category==='Diesel').id).length,0);await defCard.getByRole('button',{name:'Delete entry',exact:true}).waitFor();await page.goto(root+'trucking.html?tab=loads');await button('View load').click();await page.getByText('Total linked fuel expense: $17.50',{exact:true}).waitFor();await page.goto(root+'finance.html?tab=ledger');page.once('dialog',d=>d.accept());await defCard.getByRole('button',{name:'Delete entry',exact:true}).click();await defCard.waitFor({state:'detached'});assert.equal((await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.id===fuelRows.find(r=>r.category==='DEF').id||r.reversalOf===fuelRows.find(r=>r.category==='DEF').id).length,0);await page.goto(root+'trucking.html?tab=fleet');await button('Edit truck Load fixture truck').click();assert.equal(await page.getByLabel('Current mileage',{exact:true}).inputValue(),'0');console.log('PASS permanent fuel deletion, cancellation, independent products and odometer correction');
-   await button('Trucks').click();
+   await section('Trucks');
    await page.getByLabel('Truck',{exact:true}).fill('Mileage QA truck');
    await page.getByLabel('Starting miles',{exact:true}).fill('100000');
    await button('Save truck').click();
    await page.getByRole('heading',{name:'Mileage QA truck',exact:true}).waitFor();
    await page.getByLabel('Filter by truck',{exact:true}).selectOption('Mileage QA truck');
-   await button('Loads').click();
+   await section('Loads');
    await button('New load').click();
    for(const [label,value] of [['Load number','L-1208'],['Pickup city','Fixture origin'],['Delivery city','Fixture destination'],['Contract loaded miles','1208'],['Estimated total driven miles (optional)','1250'],['Linehaul rate ($/loaded mile)','2'],['Fuel surcharge ($/loaded mile)','0']]){
      await page.getByLabel(label,{exact:true}).fill(value);
@@ -324,10 +334,10 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await page.getByText('Total revenue: $2,416.00',{exact:true}).waitFor();
    await button('Save load').click();
    await page.getByRole('heading',{name:'Load L-1208 · Planned',exact:true}).waitFor();
-   await button('Overview').click();
+   await section('Overview');
    await page.getByText('Actual recorded miles: 0',{exact:true}).waitFor();
    await page.getByText('Total contracted paid miles: 0',{exact:true}).waitFor();
-   await button('Loads').click();
+   await section('Loads');
    await button('Mark picked up').click();
    await page.getByRole('heading',{name:'Load L-1208 · Picked up',exact:true}).waitFor();
    await button('Mark delivered').click();
@@ -357,7 +367,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await page.getByText('Total contracted paid miles: 1000',{exact:true}).waitFor();
    console.log('PASS browser mileage: 1,208 paid miles, 1,250 driven miles, $2,416.00 and $1.93 per actual mile');
 
-   await button('Settlements').click();
+   await section('Settlements');
    await button('New manual settlement').click();
    for(const [label,value] of [['Carrier','Fixture Carrier'],['Settlement number','QA-SETTLEMENT'],['Statement net payment ($; negative allowed)','90.01']]){
      await page.getByLabel(label,{exact:true}).fill(value);
@@ -389,7 +399,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    assert.deepEqual(settlementRows.map(r=>[r.category,r.classification,r.cents]),[['Linehaul','revenue',10000],['Maintenance escrow contribution','escrow_out',1000]]);
    console.log('PASS browser settlement attachments, category suggestions, cent reconciliation and ledger posting');
 
-   await button('Maintenance & escrow').click();
+   await section('Maintenance & escrow');
    await page.getByText('Maintenance escrow: $10.00',{exact:true}).waitFor();
    const movement=page.locator('#truck-view section.card').filter({has:page.getByRole('heading',{name:'Record escrow movement',exact:true})});
    await movement.getByLabel('Movement',{exact:true}).selectOption('release');
@@ -410,7 +420,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    assert.deepEqual(repairs.map(r=>[r.classification,r.cents]),[['expense',500],['escrow_in',500]]);
    console.log('PASS browser maintenance reminder, escrow-funded repair and overdraft protection');
 
-   await button('Per diem / IFTA').click();
+   await section('Per diem / IFTA');
    const iftaEditor=page.locator('details[data-card-id=ifta]');
    if(!await iftaEditor.evaluate(d=>d.open))await iftaEditor.locator(':scope > summary').click();
    await iftaEditor.getByLabel('State / province',{exact:true}).selectOption('UT');
@@ -428,7 +438,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await iftaEditor.getByText('Total recorded miles: 0',{exact:true}).waitFor();
    console.log('PASS browser IFTA record, edit, quarterly summary and removal');
 
-   await button('Lease & financing').click();
+   await section('Lease & financing');
    await button('Add lease or financing record').click();
    for(const [label,value] of [['Lease / financing name','Fixture lease'],['Payment amount ($)','1199'],['Number of scheduled payments','42'],['Separate buyout / balloon ($)','4313.25']]){
      await page.getByLabel(label,{exact:true}).fill(value);
@@ -452,7 +462,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    assert.deepEqual((await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.source==='trucking-lease').map(r=>r.cents),[119900]);
    console.log('PASS browser lease payment, schedule change, separate buyout and ledger integration');
 
-   await button('Calculators').click();
+   await section('Calculators');
    const calculator=page.locator('#truck-view section.card').filter({has:page.getByRole('heading',{name:'Load, trip and weekly profit estimates',exact:true})});
    await calculator.getByLabel('Estimate period',{exact:true}).selectOption('trip');
    await calculator.getByLabel('Payment method',{exact:true}).selectOption('flat');
@@ -503,9 +513,9 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    const logo64=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=240;c.height=60;const x=c.getContext('2d');x.fillStyle='#126432';x.fillRect(0,0,240,60);return c.toDataURL('image/png')});
    await page.locator('input[type=file][accept="image/png,image/jpeg"]').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:Buffer.from(logo64.split(',')[1],'base64')});
    await page.locator('img.business-profile-logo').waitFor();assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].profile.logo,logo64);
-   await page.goto(root+'mechanic.html');await page.locator('#mechanic-controls .module-nav').waitFor();await checkNav('#mechanic-controls .module-nav');await button('Quotes & work orders').click();await button('Add customer').click();await page.getByLabel('Customer name').fill('Fixture Motors');await button('Save customer').click();
+   await page.goto(root+'mechanic.html');await page.locator('#mechanic-controls .ek-section-select').waitFor();await checkNav('#mechanic-controls .module-nav');await section('Quotes & work orders');await button('Add customer').click();await page.getByLabel('Customer name').fill('Fixture Motors');await button('Save customer').click();
    await button('Add vehicle for Fixture Motors').click();assert.equal(await page.locator('input[type=file]').count(),0);await page.getByLabel('Year',{exact:true}).fill('2020');await page.getByLabel('Make',{exact:true}).fill('Fixture');await page.getByLabel('Model / equipment').fill('Service truck');await button('Save vehicle').click();await page.getByRole('heading',{name:'2020 Fixture Service truck'}).waitFor();
-   await button('Quotes & work orders').click();await button('New quote').click();await checkQuoteActions(2);await page.getByLabel('Customer',{exact:true}).selectOption({index:1});await page.getByLabel('Vehicle / equipment').selectOption({index:1});
+   await section('Quotes & work orders');await button('New quote').click();await checkQuoteActions(2);await page.getByLabel('Customer',{exact:true}).selectOption({index:1});await page.getByLabel('Vehicle / equipment').selectOption({index:1});
    await page.getByLabel('Job description').fill('Replace filter');await page.getByLabel('Description',{exact:true}).fill('Oil filter');await page.getByLabel('Actual purchase price per part',{exact:false}).fill('20');await page.getByLabel('Part source (private)',{exact:true}).selectOption('purchase');await page.getByLabel('Default parts markup (%)').fill('25');await button('Add shop supply charge').click();await button('Add shop supply charge').click();const supplyLine=page.locator('#mechanic-editor section.card').filter({has:page.getByRole('heading',{name:'Quote line 2',exact:true})});assert.equal(Number(await supplyLine.getByLabel('Unit customer charge override ($; blank uses default)',{exact:true}).inputValue()),12.5);assert.equal(await page.getByLabel('Line type',{exact:true}).count(),2);await supplyLine.getByRole('button',{name:'Remove line',exact:true}).click();await button('Add shop supply charge').click();await button('Save draft quote').click();await page.getByRole('heading',{name:'Quote / work order'}).waitFor();
    await page.getByText('Customer document preview',{exact:true}).click();const sheet=page.locator('.customer-document');await sheet.waitFor();const brand=sheet.locator('.document-logo');await brand.waitFor();assert.equal(await brand.getAttribute('src'),logo64);await brand.evaluate(img=>img.decode());assert(await brand.evaluate(img=>Math.abs(img.getBoundingClientRect().width/img.getBoundingClientRect().height-4)<.1));await page.emulateMedia({media:'print'});assert.equal(await page.getByText('Recorded job profit',{exact:false}).first().isVisible(),false);assert(await brand.isVisible());await page.emulateMedia({media:'screen'});await page.setViewportSize({width:1280,height:820});assert(await brand.evaluate(img=>Math.abs(img.getBoundingClientRect().width/img.getBoundingClientRect().height-4)<.1));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:390,height:844});assert.equal(await sheet.locator('thead th').count(),4);assert((await sheet.innerText()).includes('Fixture Motors'));assert((await sheet.innerText()).includes('Shop supply charge'));assert((await sheet.innerText()).includes('$12.50'));assert((await sheet.innerText()).includes('$37.50'));assert(!(await sheet.innerText()).includes('profit'));const pdf=page.waitForEvent('download');await button('Download quote PDF').click();assert.match((await pdf).suggestedFilename(),/\.pdf$/);
    for(const status of ['sent','approved']){await page.getByLabel('New status').selectOption(status);await page.getByLabel('Approval / rejection evidence or status notes').fill('Customer confirmed in fixture');await button('Apply status').click();await page.getByText('Status: '+status,{exact:true}).waitFor();}
@@ -518,13 +528,13 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await button('Share PDF (device / email app)').click();await page.waitForFunction(()=>!!window.__sharedInvoice);const shared=await page.evaluate(()=>window.__sharedInvoice);assert.match(shared.name,/^invoice-.+\.pdf$/);assert.equal(shared.type,'application/pdf');assert(shared.pages>=1);assert.equal(shared.draws.length,1);assert(Math.abs(shared.draws[0][2]/shared.draws[0][3]-4)<.01);
    page.once('dialog',d=>d.accept());await button('Mark as Paid').click();await page.getByText('Status: paid',{exact:true}).waitFor();
    const jobRows=(await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.job);assert.equal(jobRows.filter(r=>r.cents===2000).length,1);assert.equal(jobRows.filter(r=>r.cents===3750).length,1);assert.equal(jobRows.flatMap(r=>r.splits||[]).filter(s=>s.category==='Shop supplies'&&s.classification==='revenue'&&s.cents===1250).length,1);
-   await button('Quotes & work orders').click();await page.getByText('No jobs in this view yet.').waitFor();await page.getByLabel('Show',{exact:true}).selectOption('history');await page.getByRole('heading',{name:'Fixture Motors · Replace filter'}).waitFor();
+   await section('Quotes & work orders');await page.getByText('No jobs in this view yet.').waitFor();await page.getByLabel('Show',{exact:true}).selectOption('history');await page.getByRole('heading',{name:'Fixture Motors · Replace filter'}).waitFor();
    await page.goto(root+'quotes.html');await button('New quick quote').click();await checkQuoteActions(5);
    for(const [key,value] of Object.entries({shop:'Fixture Shop',contact:'fixture@example.invalid',customer:'Fixture Motors',vehicle:'Truck',description:'Quick tire check',markup:'25'}))await page.locator('#'+key).fill(value);
    await page.locator('[data-field=label]').fill('Tire gauge');await page.locator('[data-field=cost]').fill('12');await page.locator('[data-field=partSource]').selectOption('inventory');await button('Add shop supply charge').click();await button('Add shop supply charge').click();const quickSupply=page.locator('[data-kind=supplies]');assert.equal(await quickSupply.count(),1);assert.equal(Number(await quickSupply.locator('[data-field=rate]').inputValue()),12.5);await quickSupply.locator('[data-field=rate]').fill('15');await button('Save and preview').click();await page.locator('.customer-document').waitFor();assert.equal(await page.locator('.customer-document thead th').count(),4);assert.match(await page.locator('.customer-document').innerText(),/Total estimate/);assert.match(await page.locator('.customer-document').innerText(),/Shop supply charge/);assert.match(await page.locator('.customer-document').innerText(),/\$30\.00/);assert.equal(await page.locator('.customer-document .document-logo').getAttribute('src'),logo64);await page.getByText('Already owned · no new purchase expense.',{exact:true}).waitFor();assert.equal(await button('Record part purchase').count(),0);const pdfCheck=await page.evaluate(async()=>{const q={id:'Q-123456789abc',issued:'2026-11-26',expires:'2026-12-26',shop:'Sample Repair',contact:'555-0100',customer:'Sample customer',vehicle:'Truck',description:'Example repair',tax:0,items:[{label:'Labor',qty:100,rate:17500}]};const f=await Q.pdf(q),p=await PDFLib.PDFDocument.load(await f.arrayBuffer());return {pages:p.getPageCount(),width:p.getPage(0).getWidth(),height:p.getPage(0).getHeight()}});assert.deepEqual(pdfCheck,{pages:1,width:612,height:792});await button('All quotes').click();
    await page.getByLabel('Show',{exact:true}).selectOption('all');await page.getByRole('heading',{name:'Fixture Motors · Quick tire check'}).waitFor();await page.getByRole('heading',{name:'Fixture Motors · Replace filter'}).waitFor();
    await page.getByLabel('Search jobs').fill('replace');assert.equal(await button('Open estimate').count(),0);await page.getByRole('link',{name:'Open work order'}).click();await page.getByText('Status: paid',{exact:true}).waitFor();
-   await button('Quotes & work orders').click();await page.getByRole('link',{name:'Open estimate'}).click();await page.getByRole('heading',{name:'Quote preview'}).waitFor();
+   await section('Quotes & work orders');await page.getByRole('link',{name:'Open estimate'}).click();await page.getByRole('heading',{name:'Quote preview'}).waitFor();
    assert.equal((await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.job).length,jobRows.length);
    await page.goto(root+'backup.html');await page.getByText('Create a complete backup',{exact:true}).waitFor();const logoBackup=await page.evaluate(async owner=>EarnKeepBackup.encode(await EarnKeepBackup.snapshot(owner)),uid);
    const backedLogo=await page.evaluate(async ({owner,backup})=>(await EarnKeepBackup.decode(backup,owner)).payload.workspaces[0].books['roadshop-profile-v2'].profile.logo,{owner:uid,backup:logoBackup});assert.equal(backedLogo,logo64);
@@ -544,7 +554,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
       await page.getByRole('heading',{name:'Profit & loss',exact:true}).waitFor();
       await page.waitForFunction(expected=>{try{return BookStore.id===expected&&!document.body.hasAttribute('data-auth-pending')}catch{return false}},id);
       assert.deepEqual(await page.evaluate(()=>({id:BookStore.id,owner:BookStore.ownerId,profile:JSON.parse(BookStore.getItem(Planning.key)).profile.business})),{id,owner:uid,profile:name});
-      await page.getByRole('link',{name:'Dashboard',exact:true}).click();
+      await dashboardNav();
       await page.getByRole('heading',{name,exact:true}).waitFor();
       assert.equal(await page.evaluate(()=>BookStore.id),id);
     };
