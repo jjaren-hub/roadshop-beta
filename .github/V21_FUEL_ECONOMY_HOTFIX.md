@@ -11,3 +11,9 @@ Owner authorized beta verification and a production-only hotfix. Beta is `jjaren
 - Local mobile Chromium confirmed both numerical results in the form and reports, a weighted fleet result of 6.77 MPG, unchanged CSV schema and 11 expenses totaling $2,422.00, and recalculation after edit and delete. The fixture browser context is disposable and blocks production data access. Service-worker and subscription suites passed.
 - Supabase production is active and on Pro. The V2 release record cites a physical backup observed on November 28 at 10:42:47 p.m. Central. The current Backups dashboard could not be opened in this session. The hotfix does not use a database migration or write production data.
 - Next gates are published beta asset hashes and browser checks, production diff and rollback verification, and verification on the live production site. Update this log with commits and live evidence.
+
+## Published beta checkpoint
+
+- Beta hotfix commit `e7ec23a9dafbc87e1f8288a977455347afa1bd99`. GitHub Pages run [46567029103](https://github.com/jjaren-hub/roadshop-beta/actions/runs/46567029103) passed and all 80 published beta asset hashes matched.
+- Beta quality gate [46567030823](https://github.com/jjaren-hub/roadshop-beta/actions/runs/46567030823) is running. Local full browser, subscription, and offline/service-worker regressions completed successfully. Against the exact production base tree, the targeted mobile, service-worker, V2, commercial endpoint, and calculation regressions passed locally as well.
+- Production read-only preflight recorded counts and digests of legacy workspaces, app snapshots and billing configuration. Authentication, Stripe, geography, and database code are outside the production diff. Final production verification will compare the same snapshot metrics after deployment.
