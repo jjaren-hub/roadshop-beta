@@ -426,3 +426,9 @@ html .ek-side-logout{width:100%;text-align:left;color:var(--ek-negative);backgro
 }
 @media(min-width:960px){.ek-side-shade{display:none!important}}
 @media print{.ek-section-select,.ek-side-shade{display:none!important}}
+
+html body nav.business-tabs{display:flex;position:fixed;inset:auto 0 0;justify-content:center;z-index:12}
+html body nav.business-tabs>.navlink{flex:1 1 0;min-width:0;max-width:150px;min-height:44px;white-space:normal;text-align:center;align-content:center}
+.widget-grid{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.widget-grid>.card{margin:0;min-width:0;padding:12px}
+@media(min-width:700px){.widget-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wide-widget{grid-column:1/-1}}
+header.earnkeep-header img{max-height:115px}
