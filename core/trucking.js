@@ -36,8 +36,8 @@ function activeFuelRows(rows,truck=null){
 const fuelOdometer=n=>Number.isSafeInteger(n)&&n>=0;
 const fuelGallons=n=>Number.isFinite(n)&&n>0;
 const fuelType=r=>r.category==='Diesel'?'diesel':r.category==='DEF'?'def':null;
-const fuelSummary=()=>({miles:0,gallons:0,mpg:null,stops:0,status:'Awaiting baseline'});
-const fuelEconomyLabel=r=>r?.mpg!=null?r.mpg.toFixed(2)+' MPG':r?.status||'Insufficient data';
+const fuelSummary=()=>({miles:0,gallons:0,mpg:null,stops:0,status:'Awaiting additional purchase'});
+const fuelEconomyLabel=r=>r?.mpg!=null?r.mpg.toFixed(2)+' MPG':r?.status||'Awaiting additional purchase';
 
 function fuelReadings(rows,truck=null,to='9999-12-31'){
  const groups=new Map(),readings=new Map();
@@ -55,70 +55,52 @@ function fuelReadings(rows,truck=null,to='9999-12-31'){
   if(!groups.has(key))groups.set(key,[]);
   groups.get(key).push(r);
  }
- for(const group of groups.values()){
-  const dates=new Map(),receipts=new Map(),conflicts=new Set();
-  for(const r of group){
-   const key=r.fuel.purchaseId||r.id,prior=receipts.get(key);
-   if(prior){
-    if(prior.date===r.date&&['odometer','gallons','filledToFull'].every(k=>prior.fuel[k]===r.fuel[k]))continue;
-    conflicts.add(prior.id);conflicts.add(r.id);
-   }else receipts.set(key,r);
-   if(!dates.has(r.date))dates.set(r.date,[]);
-   dates.get(r.date).push(r);
+ for(const [series,group] of groups){
+  const receipts=new Map(),conflicts=new Set();
+  for(const row of group){
+   const key=row.fuel.purchaseId||row.id,prior=receipts.get(key);
+   if(!prior){receipts.set(key,row);continue;}
+   if(prior.date!==row.date||prior.fuel.odometer!==row.fuel.odometer||prior.fuel.gallons!==row.fuel.gallons)conflicts.add(key);
   }
-  let opening=null,highWater=null,seenBaseline=false,gallons=0;
-  for(const date of [...dates.keys()].sort()){
-   const day=dates.get(date);
-   const isFull=r=>r.fuel.filledToFull===true&&fuelOdometer(r.fuel.odometer)&&fuelGallons(r.fuel.gallons);
-   // Without a reading, a fill on the same day as a baseline could belong
-   // on either side of it. Wait for the next unambiguous full fill.
-   const fullByOdometer=new Map();
-   for(const r of day.filter(isFull))fullByOdometer.set(r.fuel.odometer,(fullByOdometer.get(r.fuel.odometer)||0)+1);
-   const ambiguous=fullByOdometer.size>0&&day.some(r=>!fuelOdometer(r.fuel.odometer));
-   day.sort((a,b)=>(fuelOdometer(a.fuel.odometer)?a.fuel.odometer:Infinity)-(fuelOdometer(b.fuel.odometer)?b.fuel.odometer:Infinity)||Number(isFull(a))-Number(isFull(b)));
-   for(const r of day){
-    const f=r.fuel,result={...fuelSummary(),date,type:fuelType(r),baseline:false};
-    readings.set(r.id,result);
-    const known=fuelOdometer(f.odometer);
-    const decreasing=known&&highWater!==null&&f.odometer<highWater;
-    if(known&&!decreasing)highWater=f.odometer;
-    if(ambiguous||decreasing||fullByOdometer.get(f.odometer)>1||conflicts.has(r.id)||!fuelGallons(f.gallons)){
-     opening=null;gallons=0;result.status='Insufficient data';continue;
-    }
-    if(isFull(r)){
-     result.baseline=true;
-     if(opening!==null&&f.odometer>opening){
-      result.miles=f.odometer-opening;result.gallons=gallons+f.gallons;
-      result.mpg=result.miles/result.gallons;
-     }else result.status='Insufficient data';
-     opening=f.odometer;seenBaseline=true;gallons=0;
-    }else{
-     if(opening!==null)gallons+=f.gallons;
-     if(seenBaseline)result.status='Insufficient data';
-    }
-   }
+  const ordered=[...receipts.values()].sort((a,b)=>a.date.localeCompare(b.date)||
+   (fuelOdometer(a.fuel.odometer)?a.fuel.odometer:Infinity)-(fuelOdometer(b.fuel.odometer)?b.fuel.odometer:Infinity)||a.id.localeCompare(b.id));
+  const first=ordered[0],baseline=first.fuel.odometer;
+  // If the first day's purchase order is ambiguous, its excluded gallons cannot be determined.
+  let usable=fuelOdometer(baseline)&&!ordered.slice(1).some(r=>r.date===first.date&&
+   (!fuelOdometer(r.fuel.odometer)||(r.fuel.odometer===baseline&&r.fuel.gallons!==first.fuel.gallons)));
+  let gallons=0,highWater=baseline;
+  for(const [index,row] of ordered.entries()){
+   const f=row.fuel,reading={...fuelSummary(),type:fuelType(row),series,date:row.date,baseline:index===0};
+   readings.set(row.id,reading);
+   if(conflicts.has(f.purchaseId||row.id)||!fuelGallons(f.gallons))usable=false;
+   if(index===0)continue;
+   gallons+=f.gallons;
+   if(!usable||!fuelOdometer(f.odometer)||f.odometer<highWater)continue;
+   highWater=f.odometer;
+   if(highWater===baseline)continue;
+   reading.miles=highWater-baseline;reading.gallons=gallons;reading.stops=index;
+   reading.mpg=reading.miles/gallons;reading.status='Estimated MPG';
   }
  }
  return readings;
 }
 
+// Running estimates are as of the period end, including all earlier purchases.
 function fuelEconomy(rows,truck=null,from='',to='9999-12-31'){
- const result={diesel:fuelSummary(),def:fuelSummary()};
- for(const r of fuelReadings(rows,truck,to).values()){
-  const summary=result[r.type];
-  if(r.baseline||r.status==='Insufficient data')summary.status='Insufficient data';
-  // Attribute the whole interval to the closing fill, including prior-period gallons.
-  if(r.date<from||r.mpg===null)continue;
-  summary.miles+=r.miles;summary.gallons+=r.gallons;summary.stops++;
+ const result={diesel:fuelSummary(),def:fuelSummary()},latest=new Map();
+ for(const reading of fuelReadings(rows,truck,to).values())latest.set(reading.series,reading);
+ for(const reading of latest.values()){
+  if(reading.mpg===null)continue;
+  const summary=result[reading.type];
+  summary.miles+=reading.miles;summary.gallons+=reading.gallons;summary.stops+=reading.stops;
  }
- for(const a of Object.values(result))if(a.gallons>0)a.mpg=a.miles/a.gallons;
+ for(const summary of Object.values(result))if(summary.gallons>0){summary.mpg=summary.miles/summary.gallons;summary.status='Estimated MPG';}
  return result;
 }
-// Rolling 30 calendar days, including today. Planning only; never posts expenses.
 function loadFuelEstimate(v,data,rows,profile,today){
  requireDate(today);
  const t=data.trucks.find(x=>x.name===v.truck||x.id===v.truck);if(!t)throw Error('Choose a truck to estimate fuel.');
- const from=new Date(Date.parse(today)-29*86400000).toISOString().slice(0,10);
+ const from='';
  const miles=v.routeMiles!==undefined&&String(v.routeMiles).trim()!==''?num(v.routeMiles,'estimated driven miles'):num(v.loaded,'loaded miles')+num(v.empty,'empty miles');
  const own=fuelEconomy(rows,t,from,today),fleet=fuelEconomy(rows,null,from,today);
  const result={from,to:today,miles};
@@ -126,7 +108,7 @@ function loadFuelEstimate(v,data,rows,profile,today){
   const configured=k==='diesel'?Number(profile?.operating?.truck?.mpg):0;
   const fallback=Number.isFinite(configured)&&configured>0?configured:null;
   const mpg=own[k].mpg??fleet[k].mpg??fallback;
-  const source=own[k].mpg!==null?'Truck 30-day average':fleet[k].mpg!==null?'Company 30-day average':fallback!==null?'Configured diesel MPG':'No recorded average';
+  const source=own[k].mpg!==null?'Truck running estimate':fleet[k].mpg!==null?'Company running estimate':fallback!==null?'Configured diesel MPG':'No recorded average';
   result[k]={mpg,source,gallons:mpg===null?null:miles/mpg};
  }
  return result;
@@ -159,7 +141,7 @@ function fuelPurchase(v,data,rows,today,id,original=null){
   if(!gallons)continue;
   const cents=round(gallons*price*100);
   if(!F.safe(cents))throw Error('Invalid '+category+' total.');
-  parts.push({category,gallons,price,cents,filledToFull:v[key+'Full']===true});
+  parts.push({category,gallons,price,cents});
  }
  if(!parts.length)throw Error('Enter diesel or DEF purchased.');
  const purchaseId=original?.fuel.purchaseId||id();
@@ -167,7 +149,7 @@ function fuelPurchase(v,data,rows,today,id,original=null){
   const fields=row({id:original?.id||id(),date:v.date,truck:t.name,category:x.category,classification:'expense',cents:x.cents,ref:load?.number||'',note:'Fuel purchase at '+location,source:'trucking-fuel',externalId:original?.externalId||purchaseId+'-'+x.category.toLowerCase()});
   return F.check({...original,...fields,party:location,
    ...(original?{audit:F.audit(original,'edited fuel purchase',JSON.stringify({date:original.date,cents:original.cents,fuel:original.fuel}))}:{}),
-   fuel:{purchaseId,truckId:t.id,loadId:load?.id||'',odometer:odometer??'',previous,miles,gallons:x.gallons,price:x.price,mpg:null,filledToFull:x.filledToFull}});
+   fuel:{...original?.fuel,purchaseId,truckId:t.id,loadId:load?.id||'',odometer:odometer??'',previous,miles,gallons:x.gallons,price:x.price,mpg:null}});
  });
  return {added,previous,odometer,miles,total:parts.reduce((n,x)=>n+x.cents,0),parts};
 }

@@ -628,3 +628,10 @@ header.earnkeep-header img{max-height:115px}
  .shortcut-checklist input:checked+span{text-decoration:line-through;color:var(--ek-muted)}
  .shortcut-editor-actions{display:grid;margin-top:14px;gap:7px}.shortcut-editor .shortcut-editor-actions button{border-radius:24px;margin:0}
 }
+
+@media screen {
+ html .fuel-entry {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+ html .fuel-entry > label {display:grid;min-width:0;align-content:end;margin:0}
+ html .fuel-entry > :is(p,small) {grid-column:1/-1;margin-block:4px}
+ html .fuel-entry :is(input,select) {width:100%;min-width:0}
+}
