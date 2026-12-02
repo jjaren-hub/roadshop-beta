@@ -67,3 +67,7 @@ trucking.html
 user-guide.html
 workspace.html
 workspace.js
+
+## Running diesel and DEF estimates — December 2, 2026
+
+Beta branch feature/running-mpg uses the earliest dated purchase per truck and fuel as its baseline. Reports include history through the selected end date. Fleet totals use the latest valid series for each eligible truck. Historical records require no migration. A missing opening odometer or conflicting duplicate receipt requires correction before that series contributes. Mobile browser fixtures cover entry, dashboard and report agreement, editing, deletion, unchanged expense totals and CSV export. Release status and commit references are recorded in the associated beta pull request and Pages deployment.

@@ -388,7 +388,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    const fuelDialog=page.getByRole('dialog',{name:'Add Fuel',exact:true});await fuelDialog.waitFor();
    for(const [label,value] of [['Location','Fixture fuel stop'],['Diesel gallons','100'],['Diesel price ($/gal)','4.259'],['DEF gallons','5'],['DEF price ($/gal)','3.50'],['Truck odometer','750']])await fuelDialog.getByLabel(label,{exact:true}).fill(value);
    await fuelDialog.getByLabel('Load number',{exact:true}).selectOption({label:'L-100'});
-   assert.equal(await fuelDialog.getByLabel('Diesel MPG',{exact:true}).inputValue(),'Awaiting baseline');assert.equal(await fuelDialog.getByLabel('DEF MPG',{exact:true}).inputValue(),'Awaiting baseline');
+   assert.equal(await fuelDialog.getByLabel('Diesel MPG',{exact:true}).inputValue(),'Awaiting additional purchase');assert.equal(await fuelDialog.getByLabel('DEF MPG',{exact:true}).inputValue(),'Awaiting additional purchase');
    await button('Save fuel purchase').click();await fuelDialog.waitFor({state:'detached'});
    const fuelRows=(await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.source==='trucking-fuel');assert.equal(fuelRows.length,2);assert.equal(fuelRows.reduce((n,r)=>n+r.cents,0),44340);assert(fuelRows.every(r=>r.ref==='L-100'&&r.fuel.loadId&&r.fuel.odometer===750));
    await page.goto(root+'trucking.html');await page.getByText('Actual recorded miles: 750',{exact:true}).waitFor();await page.getByText('Total contracted paid miles: 1000',{exact:true}).waitFor();await page.goto(root+'trucking.html?tab=fleet');await button('Edit truck Load fixture truck').click();assert.equal(await page.getByLabel('Current mileage',{exact:true}).inputValue(),'750');

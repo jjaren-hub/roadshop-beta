@@ -76,20 +76,16 @@ try{
   await button('Save truck').click();
   await page.getByRole('heading',{name,exact:true}).waitFor();
  }
- async function addFuel({truck,date,location,odometer='',diesel='',def='',dieselFull=false,defFull=false,expected={},invalid=false}){
+ async function addFuel({truck,date,location,odometer='',diesel='',def='',expected={},invalid=false}){
   await go('finance.html?tab=ledger&add=fuel');
   const dialog=page.getByRole('dialog',{name:'Add Fuel',exact:true});
   await dialog.waitFor();
+  assert.equal(await dialog.getByRole('checkbox',{name:/filled to full/i}).count(),0);
   assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth&&document.documentElement.scrollWidth<=innerWidth));
-  assert(await label('Diesel filled to full?',dialog).evaluate(e=>e.closest('label').getBoundingClientRect().height>=44));
-  assert(!(await label('Diesel filled to full?',dialog).isChecked()));
-  assert(!(await label('DEF filled to full?',dialog).isChecked()));
   await label('Truck',dialog).selectOption({label:truck});
   for(const [field,value] of [['Date',date],['Location',location],['Truck odometer',odometer],['Diesel gallons',diesel],['Diesel price ($/gal)',diesel?'4':''],['DEF gallons',def],['DEF price ($/gal)',def?'3':'']]){
    await label(field,dialog).fill(value);
   }
-  if(dieselFull)await label('Diesel filled to full?',dialog).check();
-  if(defFull)await label('DEF filled to full?',dialog).check();
   for(const [fuel,value] of Object.entries(expected))assert.equal(await label(fuel+' MPG',dialog).inputValue(),value);
   await button('Save fuel purchase',dialog).click();
   if(invalid){
@@ -99,35 +95,35 @@ try{
   }
   await dialog.waitFor({state:'detached'});
  }
- await addFuel({truck:'Quarter tank QA',date:open,location:'A opening',odometer:'500050',diesel:'150',dieselFull:true,def:'5',expected:{Diesel:'Insufficient data',DEF:'Awaiting baseline'}});
- await addFuel({truck:'Quarter tank QA',date:partialDay,location:'DEF opening',odometer:'500350',def:'7',defFull:true,expected:{DEF:'Insufficient data'}});
- await addFuel({truck:'Quarter tank QA',date:end,location:'A close',odometer:'501250',diesel:'160',dieselFull:true,expected:{Diesel:'7.50 MPG'}});
- await addFuel({truck:'Quarter tank QA',date:end,location:'DEF close (recorded out of order)',odometer:'500950',def:'6',defFull:true,expected:{DEF:'100.00 MPG'}});
- await addFuel({truck:'Empty tank QA',date:open,location:'B opening',odometer:'100000',diesel:'110',dieselFull:true});
+ await addFuel({truck:'Quarter tank QA',date:open,location:'A opening',odometer:'500050',diesel:'150',def:'5',expected:{Diesel:'Awaiting additional purchase',DEF:'Awaiting additional purchase'}});
+ await addFuel({truck:'Quarter tank QA',date:partialDay,location:'DEF opening',odometer:'500350',def:'7',expected:{DEF:'42.86 MPG'}});
+ await addFuel({truck:'Quarter tank QA',date:end,location:'A close',odometer:'501250',diesel:'160',expected:{Diesel:'7.50 MPG'}});
+ await addFuel({truck:'Quarter tank QA',date:end,location:'DEF close (recorded out of order)',odometer:'500950',def:'6',expected:{DEF:'69.23 MPG'}});
+ await addFuel({truck:'Empty tank QA',date:open,location:'B opening',odometer:'100000',diesel:'110'});
  await addFuel({truck:'Empty tank QA',date:partialDay,location:'B partial two (recorded first)',odometer:'100500',diesel:'40'});
  await addFuel({truck:'Empty tank QA',date:partialDay,location:'B partial one',odometer:'100300',diesel:'50'});
- await addFuel({truck:'Empty tank QA',date:end,location:'B close',odometer:'100900',diesel:'60',dieselFull:true,expected:{Diesel:'6.00 MPG'}});
- await addFuel({truck:'Full tank QA',date:end,location:'Full tank truck, unconfirmed fill',odometer:'70050',diesel:'10',expected:{Diesel:'Awaiting baseline'}});
+ await addFuel({truck:'Empty tank QA',date:end,location:'B close',odometer:'100900',diesel:'60',expected:{Diesel:'6.00 MPG'}});
+ await addFuel({truck:'Full tank QA',date:end,location:'Full tank truck, unconfirmed fill',odometer:'70050',diesel:'10',expected:{Diesel:'Awaiting additional purchase'}});
  await addFuel({truck:'Full tank QA',date:end,location:'Full tank truck, missing odometer',odometer:'-1',diesel:'12',invalid:true});
  const saved=await ledger();
  assert.equal(saved.length,11);
- assert.equal(saved.filter(r=>r.fuel.filledToFull).length,6);
+ assert.equal(saved.filter(r=>'filledToFull' in r.fuel).length,0);
  assert.equal(saved.reduce((sum,r)=>sum+r.cents,0),242200);
  await go('trucking.html');
  await label('From').fill(end);await label('Through').fill(end);await button('Apply date range').click();
- await text('Average diesel MPG: 6.77 MPG');
- await text('Average DEF MPG: 100.00 MPG');
+ await text('Estimated diesel MPG: 6.77 MPG');
+ await text('Estimated DEF MPG: 69.23 MPG');
  await label('Filter by truck').selectOption({label:'Quarter tank QA'});
- await text('Average diesel MPG: 7.50 MPG');
+ await text('Estimated diesel MPG: 7.50 MPG');
  await label('Filter by truck').selectOption({label:'Empty tank QA'});
- await text('Average diesel MPG: 6.00 MPG');
+ await text('Estimated diesel MPG: 6.00 MPG');
  await label('Filter by truck').selectOption({label:'Full tank QA'});
- await text('Average diesel MPG: Awaiting baseline');
+ await text('Estimated diesel MPG: Awaiting additional purchase');
  await go('workspace.html');
  const fleet=page.locator('[data-card-id="fleet-fuel-economy"]');
  await fleet.getByText('6.77 MPG',{exact:false}).waitFor();
  await go('reports.html');
- await text('Fuel economy: 6.77 MPG');
+ await text('Estimated diesel MPG: 6.77 MPG');
  console.log('PASS mobile fuel form and results in fleet, truck and reports (7.50 and 6.00 MPG)');
 
  await go('finance.html?tab=ledger');

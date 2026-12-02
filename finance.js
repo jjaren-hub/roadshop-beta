@@ -103,15 +103,13 @@ function fuelEditor(original=null){
   const gallons=f[k+'Gallons']=input(p,label+' gallons',fuel?.gallons??'','number');
   const price=f[k+'Price']=input(p,label+' price ($/gal)',fuel?.price??'','number');
   for(const control of [gallons,price]){control.step='any';control.min='0';control.inputMode='decimal';}
-  const full=f[k+'Full']=input(p,label+' filled to full?','','checkbox');
-  full.checked=fuel?.filledToFull===true;
-  const mpg=input(p,label+' MPG','','text');mpg.readOnly=true;mpg.placeholder='Awaiting baseline';
+  const mpg=input(p,label+' MPG','','text');mpg.readOnly=true;mpg.placeholder='Awaiting additional purchase';
   products.push({label,gallons,price,mpg});
  }
  f.odometer=input(p,'Truck odometer',fuel?.odometer??'','number');f.loadId=input(p,'Load number','','text',[['','No load / unassigned']]);
  f.odometer.step='1';f.odometer.min='0';f.odometer.inputMode='numeric';f.date.max=today();
  const status=el(p,'p');status.setAttribute('aria-live','polite');
- const values=()=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.type==='checkbox'?v.checked:v.value.trim()]));
+ const values=()=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.value.trim()]));
  function choices(loadId=f.loadId.value){
   const t=data.trucks.find(x=>x.id===f.truckId.value);
   f.loadId.replaceChildren(new Option('No load / unassigned',''));
@@ -136,7 +134,7 @@ function fuelEditor(original=null){
  f.truckId.onchange=()=>choices();
  for(const [k,v] of Object.entries(f))if(k!=='truckId')v.oninput=recalc;
  choices(fuel?.loadId);
- el(p,'small','Check “filled to full” only when you fill that tank completely. MPG appears after two confirmed full fills with odometer readings. You can save an expense without an odometer reading.');
+ el(p,'small','Estimated MPG uses miles since the first purchase divided by all gallons bought afterward. Diesel and DEF are tracked separately. Add an odometer to see the estimate.');
  button(p,original?'Save fuel changes':'Save fuel purchase',async()=>{
   if(original&&(!rows.some(r=>r.id===original.id)||F.linkedForDeletion(original,profile,rows)))throw Error('This transaction is unavailable, linked or reversed.');
   const q=Trucking.fuelPurchase(values(),data,rows,today(),id,original),others=all().filter(r=>r.id!==original?.id);
