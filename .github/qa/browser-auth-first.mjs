@@ -43,6 +43,9 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
     await page.waitForFunction(n=>document.querySelector('.ek-section-select option:checked')?.textContent==='Section: '+n,name);
   }
  await page.goto(root);await page.getByRole('heading',{name:'Know your numbers. Own your success.'}).waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await page.locator('script[src*="cloud/"]').count(),0);const getStarted=page.getByRole('link',{name:'Get started'}).first();const subscriptionEntry=(await getStarted.getAttribute('href'))==='subscribe.html';await getStarted.click();if(subscriptionEntry)await page.getByRole('link',{name:'Create account',exact:true}).click();await page.getByRole('heading',{name:'Create your EarnKeep account'}).waitFor();await page.locator('#guest').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark');assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(16, 22, 23)');await page.evaluate(()=>RoadTheme.set('light'));assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark');assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(16, 22, 23)');assert.equal(await page.evaluate(()=>RoadTheme.get()),'light');await page.reload();await page.locator('#guest').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark');assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('button[value=signup]')).backgroundColor),'rgb(192, 233, 120)');
+ assert.equal(await page.locator('html').getAttribute('data-layout-mode'),'simple');
+ // The detailed workflow suite also covers customers with an explicit Full preference.
+ await page.evaluate(()=>localStorage.setItem('earnkeep-layout-mode','full'));
  await page.goto(root+'finance.html');await page.waitForURL(url=>/\/account(?:\.html)?$/.test(url.pathname));await page.locator('#guest').waitFor();
  await page.locator('#email').fill(user.email);await page.locator('#password').fill('fictional-password');if(job==='other'){
    const expectedCallback=new URL(new URL(root).origin==='https://earnkeep.app'?'account':'account.html',root).href;
@@ -115,10 +118,11 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  }
  if(job==='truck'){
    const booksBefore=JSON.stringify((await localSpaces())[0].books);
+   await page.evaluate(()=>localStorage.removeItem('earnkeep-layout-mode'));
    await page.goto(root+'workspace.html?tools=1');
    await page.locator('#content').getByRole('link',{name:'App settings',exact:true}).click();
    const layout=page.getByLabel('App layout',{exact:true});
-   assert.equal(await layout.inputValue(),'full');await layout.selectOption('simple');
+   assert.equal(await layout.inputValue(),'simple');
    await page.goto(root+'workspace.html?home=1');await page.locator('.widget-grid .disclosure-closed').first().waitFor();
    assert.equal(await page.locator('html').getAttribute('data-layout-mode'),'simple');
    const collapsed=page.locator('.widget-grid .disclosure-closed .disclosure-toggle').first();

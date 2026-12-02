@@ -15,6 +15,8 @@ try{
  const proxy=process.env.EARNKEEP_TEST_PROXY;
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox'],...(proxy?{proxy:{server:proxy}}:{})});
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ // These detailed editing and billing workflows exercise the saved Full layout.
+ await context.addInitScript(()=>localStorage.setItem('earnkeep-layout-mode','full'));
  const owner=randomUUID();
  const user={id:owner,email:'fuel-hotfix@example.invalid',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{},identities:[],created_at:'2026-01-01T00:00:00Z'};
  const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');

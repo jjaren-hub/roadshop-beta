@@ -77,6 +77,8 @@ try {
   const simulationChecks=checks;
 
   const context=await browser.newContext({viewport:{width:390,height:840},serviceWorkers:'block'});
+ // These detailed editing and billing workflows exercise the saved Full layout.
+ await context.addInitScript(()=>localStorage.setItem('earnkeep-layout-mode','full'));
   await publicAssets(context);
   let subscription={status:'none'}, signed=false, checkoutMode='test', checkoutEnabled=true, checkoutResult='test', trialEligible=true, statusUnavailable=false, pkceChallenge, googleExchanges=0, signupRequests=0, portalVisits=0;
   const calls=[];const errors=[];
