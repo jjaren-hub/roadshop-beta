@@ -14,3 +14,30 @@
   media.addEventListener?.('change',()=>apply(get()));
   window.addEventListener('storage',e=>{if(e.key===key||e.key===null)apply(get())});
 })();
+
+// Layout is a device preference shared by the browser and installed app.
+(()=>{
+  const key='earnkeep-layout-mode';
+  function read(){try{return localStorage.getItem(key)==='simple'?'simple':'full'}catch{return 'full'}}
+  function apply(mode){
+    const root=document.documentElement,changed=root.dataset.layoutMode!==mode;
+    root.dataset.layoutMode=mode;
+    const field=document.getElementById('app-layout-mode');
+    if(field)field.value=mode;
+    if(changed)document.dispatchEvent(new Event('earnkeep-layout-change'));
+  }
+  function bind(){
+    const field=document.getElementById('app-layout-mode');if(!field)return;
+    field.value=document.documentElement.dataset.layoutMode;
+    field.addEventListener('change',()=>{
+      try{localStorage.setItem(key,field.value)}catch{
+        document.getElementById('layout-status').textContent='This browser could not save the choice for your next visit.';
+      }
+      apply(field.value);
+    });
+  }
+  apply(read());
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
+  window.addEventListener('storage',e=>{if(e.key===key||e.key===null)apply(read())});
+  window.addEventListener('pageshow',e=>{if(e.persisted)apply(read())});
+})();

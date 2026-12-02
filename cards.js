@@ -4,6 +4,10 @@
   const candidates = '.card, details';
   const excluded = '#first-time-guide, dialog, .customer-document, #wizard:not([data-edit-settings]), #guest, #local-disclosure, #tax-disclaimer-gate, #tax-disclaimer-notice, .ledger-tap-card';
   const paths = new WeakMap();
+  const refreshLayout = new WeakMap();
+  document.addEventListener('earnkeep-layout-change',()=>{
+    for(const card of document.querySelectorAll('.disclosure'))refreshLayout.get(card)?.();
+  });
   const secondary = new Set(['Fixed expenses', 'Break-even revenue', 'Revenue targets',
     'Optional daily external backups', 'Older Road & Shop / EarnKeep records',
     'Delete all local financial data', 'IRS guidance']);
@@ -37,18 +41,24 @@
     const path = [...(paths.get(parent) || []), card.dataset.cardId || header.id || title];
     paths.set(card, path);
     const key = preference(card, path);
-    let open = native ? card.open : !secondary.has(title);
-    try {
-      const saved = key && localStorage.getItem(key);
-      if (saved === '1' || saved === '0') open = saved === '1';
-    } catch {}
+    const fullDefault=native?card.open:!secondary.has(title);
+    const firstSection=card.parentElement.querySelector(':scope > .card, :scope > details')===card;
+    const primary=firstSection||card.id==='app-settings'||card.id==='entry-panel';
+    const simple=()=>document.documentElement.dataset.layoutMode==='simple';
+    const prefKey=()=>key&&(simple()?key+':simple':key);
+    function initial(){
+      const pref=prefKey();
+      try{const saved=pref&&localStorage.getItem(pref);if(saved==='1'||saved==='0')return saved==='1'}catch{}
+      if(!simple()||native)return fullDefault;
+      return primary||Boolean(card.querySelector('[role=alert],.tax-warning'));
+    }
     function remember(value) {
-      try { if (key) localStorage.setItem(key, value ? '1' : '0'); } catch {}
+      const pref=prefKey();try { if (pref) localStorage.setItem(pref, value ? '1' : '0'); } catch {}
     }
     card.classList.add('disclosure');
     header.classList.add('disclosure-heading');
     if (native) {
-      card.open = open;
+      const sync=()=>{card.open=initial()};sync();refreshLayout.set(card,sync);
       // The native toggle event is queued as a later task. Persist the attribute
       // change before immediate navigation or a module redraw can discard it.
       new MutationObserver(() => remember(card.open)).observe(card, {attributes:true, attributeFilter:['open']});
@@ -65,7 +75,7 @@
       card.classList.toggle('disclosure-closed', !value);
       button.setAttribute('aria-expanded', String(value));
     }
-    display(open);
+    const sync=()=>display(initial());sync();refreshLayout.set(card,sync);
     button.addEventListener('click', () => {
       const value = card.classList.contains('disclosure-closed');
       display(value);
