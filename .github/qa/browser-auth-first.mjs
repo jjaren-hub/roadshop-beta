@@ -139,7 +139,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    console.log('PASS layout switch, reload, module navigation, card expansion and unchanged business books');
  }
  const businessNav=page.getByRole('navigation',{name:'Business navigation'});
- assert.deepEqual(await businessNav.locator('a,button').allTextContents(),['Home','Ledger','Quick Add','Reports','More']);
+ assert.deepEqual(await businessNav.locator('a,button').allTextContents(),['Home','Ledger','Quick Add','Reports','Edit']);
  await page.goto(root+'workspace.html?settings=dashboard');
  if(job==='truck'){
    const wide=page.getByLabel('Wide',{exact:true}).first();await wide.check();await page.evaluate(()=>window.flushWorkspaceDraft());await page.reload();assert(await wide.isChecked());
@@ -148,14 +148,14 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await previousWidthControl.waitForElementState('hidden');
    assert.equal(await wide.isChecked(),false);
  }
- await businessNav.getByRole('link',{name:'More',exact:true}).click();
- await page.locator('#content').getByRole('link',{name:'Edit bottom navigation',exact:true}).click();
+ await businessNav.getByRole('link',{name:'Edit',exact:true}).click();
+ await page.getByRole('link',{name:'All tools and settings',exact:true}).waitFor();
  await page.getByRole('heading',{name:'Customize your navigation'}).waitFor();
  const pins=job==='truck'?['Ledger','Add load','Add Fuel','Add expense']:['Ledger','Quotes','',''];
  const checklist=page.locator('.shortcut-checklist');
  while(await checklist.locator('input:checked').count())await checklist.locator('input:checked').first().uncheck();
  for(const pin of pins.filter(Boolean))await checklist.getByRole('checkbox',{name:pin,exact:true}).check();
- assert.deepEqual(await page.locator('.shortcut-preview > span').allTextContents(),[...pins.filter(Boolean),'More']);
+ assert.deepEqual(await page.locator('.shortcut-preview > span').allTextContents(),[...pins.filter(Boolean),'Edit']);
  await page.getByRole('button',{name:'Save shortcuts',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('nav.business-tabs')?.firstElementChild?.textContent==='Ledger');
  // Root/app launch is occupation-aware; only completed mechanic workspaces get permanent tabs.
@@ -175,7 +175,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  }else{await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();const tabs=page.getByRole('navigation',{name:'Business navigation'});await tabs.waitFor();
    if(job==='truck'){
      assert.equal(await tabs.getByRole('link',{name:'Quotes',exact:true}).count(),0);
-     assert.deepEqual(await tabs.locator('a, button').allTextContents(),['Ledger','Add load','Add Fuel','Add expense','More']);
+     assert.deepEqual(await tabs.locator('a, button').allTextContents(),['Ledger','Add load','Add Fuel','Add expense','Edit']);
      await tabs.getByRole('link',{name:'Add load',exact:true}).click();
      await page.getByRole('heading',{name:'Add load',exact:true}).waitFor();
      await page.locator('#truck-editor').getByRole('button',{name:'Add your first truck',exact:true}).waitFor();
@@ -191,7 +191,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
      await tabs.getByRole('link',{name:'Ledger',exact:true}).click();
      await page.getByRole('heading',{name:'Ledger',exact:true}).waitFor();
      await tabs.waitFor();
-     assert.deepEqual(await tabs.locator('a, button').allTextContents(),['Ledger','Add load','Add Fuel','Add expense','More']);
+     assert.deepEqual(await tabs.locator('a, button').allTextContents(),['Ledger','Add load','Add Fuel','Add expense','Edit']);
      await page.goto(root+'workspace.html?home=1');await page.getByText('All tools & shortcuts',{exact:true}).click();await page.getByRole('link',{name:'Quotes (optional)',exact:true}).click();
    }else await tabs.getByRole('link',{name:'Quotes',exact:true}).click();
    await page.getByRole('heading',{name:'Quotes',exact:true}).waitFor();assert.equal(await page.locator('#detailedOrder').isVisible(),false);
@@ -343,7 +343,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    assert.deepEqual((await localSpaces())[0].books['roadshop-ledger-v1'],ledgerBeforeReconciliation);
  }
  if(job==='truck'){
-   await page.goto(root+'trucking.html');await page.locator('#truck-controls .ek-section-select').waitFor();await section('Settlements');assert.equal(await page.getByRole('link',{name:/Scan settlement/i}).count(),0);await button('New manual settlement').waitFor();await button('New manual settlement').click();await button('Add settlement line').waitFor();assert.equal(await page.locator('#truck-editor input[type=file]').count(),1);assert.equal(await page.locator('#truck-editor input[accept*="csv"]').count(),0);await page.locator('#truck-editor input[type=file]').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nfixture\n%%EOF')});await page.getByText('Attached: fixture.pdf',{exact:true}).waitFor();await button('Add settlement line').click();await page.getByLabel('Statement description',{exact:true}).fill('Manual fixture line');assert.equal(await page.getByLabel('Statement description',{exact:true}).inputValue(),'Manual fixture line');await button('Cancel').click();await checkNav('#truck-controls .module-nav');assert.equal(await page.locator('main .workspace-nav.ek-redundant-nav').first().isVisible(),false);assert.deepEqual(await page.locator('.business-tabs a,.business-tabs button').allTextContents(),['Ledger','Add load','Add Fuel','Add expense','More']);await section('Trucks');await checkNav('#truck-controls .module-nav');await page.getByLabel('Truck',{exact:true}).fill('Fixture 101');await page.getByLabel('Description / VIN',{exact:true}).fill('Fixture VIN');await page.getByLabel('Starting miles',{exact:true}).fill('123456');assert.equal(await page.getByLabel('Current mileage',{exact:true}).inputValue(),'123456');await button('Save truck').click();
+   await page.goto(root+'trucking.html');await page.locator('#truck-controls .ek-section-select').waitFor();await section('Settlements');assert.equal(await page.getByRole('link',{name:/Scan settlement/i}).count(),0);await button('New manual settlement').waitFor();await button('New manual settlement').click();await button('Add settlement line').waitFor();assert.equal(await page.locator('#truck-editor input[type=file]').count(),1);assert.equal(await page.locator('#truck-editor input[accept*="csv"]').count(),0);await page.locator('#truck-editor input[type=file]').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nfixture\n%%EOF')});await page.getByText('Attached: fixture.pdf',{exact:true}).waitFor();await button('Add settlement line').click();await page.getByLabel('Statement description',{exact:true}).fill('Manual fixture line');assert.equal(await page.getByLabel('Statement description',{exact:true}).inputValue(),'Manual fixture line');await button('Cancel').click();await checkNav('#truck-controls .module-nav');assert.equal(await page.locator('main .workspace-nav.ek-redundant-nav').first().isVisible(),false);assert.deepEqual(await page.locator('.business-tabs a,.business-tabs button').allTextContents(),['Ledger','Add load','Add Fuel','Add expense','Edit']);await section('Trucks');await checkNav('#truck-controls .module-nav');await page.getByLabel('Truck',{exact:true}).fill('Fixture 101');await page.getByLabel('Description / VIN',{exact:true}).fill('Fixture VIN');await page.getByLabel('Starting miles',{exact:true}).fill('123456');assert.equal(await page.getByLabel('Current mileage',{exact:true}).inputValue(),'123456');await button('Save truck').click();
    await page.getByRole('heading',{name:'Fixture 101',exact:true}).waitFor();assert.equal(await page.getByRole('heading',{name:'Record actual miles and fuel',exact:true}).count(),0);const fixtureTruck=(await localSpaces())[0].books['roadshop-profile-v2'].trucking.trucks.find(t=>t.name==='Fixture 101');assert.equal(fixtureTruck.startingMiles,123456);assert.equal(fixtureTruck.note,'Fixture VIN');await page.evaluate(async owner=>{const [w]=await LocalBooks.list(owner),profile=w.books['roadshop-profile-v2'];profile.trucking.mileage.push({id:crypto.randomUUID(),truck:'Fixture 101',date:Q.today(),loaded:100,deadhead:10,gallons:0,odometer:123566,note:'Historical fixture'});await LocalBooks.write(owner,w.id,w.revision,{...w.books,'roadshop-profile-v2':profile})},uid);await page.reload();await section('Trucks');
    assert.equal(await button('Delete truck Fixture 101').count(),0);const row=button('Edit truck Fixture 101');assert(await row.evaluate(x=>x.getBoundingClientRect().height<=64));await row.click();await page.getByText(/Deletion protected:/).waitFor();assert(await page.getByLabel('Truck',{exact:true}).evaluate(x=>x.readOnly));await page.getByLabel('Description / VIN',{exact:true}).fill('Updated VIN');await page.getByLabel('Starting miles',{exact:true}).fill('123450');await button('Save changes').click();await row.click();assert.equal(await page.getByLabel('Description / VIN',{exact:true}).inputValue(),'Updated VIN');assert.equal(await page.getByLabel('Starting miles',{exact:true}).inputValue(),'123450');assert.equal(await page.getByLabel('Current mileage',{exact:true}).inputValue(),'123566');assert(await page.getByLabel('Current mileage',{exact:true}).evaluate(x=>x.readOnly));await button('Delete truck Fixture 101').click();await page.getByText(/Truck has linked records:/).waitFor();await button('Cancel').click();
    page.once('dialog',d=>d.accept());await button('Remove mileage record').click();await button('Edit truck Fixture 101').click();assert.equal(await page.getByLabel('Truck',{exact:true}).evaluate(x=>x.readOnly),false);page.once('dialog',d=>d.accept());await button('Delete truck Fixture 101').click();await page.getByText('No trucks added yet.').waitFor();

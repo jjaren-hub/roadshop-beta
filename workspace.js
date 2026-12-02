@@ -142,21 +142,22 @@ function dashboard(){
 function navigationSettings(){
   const panel=el(content,'section');panel.className='shortcut-editor';
   el(panel,'h1','Customize your navigation');
-  el(panel,'p','Select up to four shortcuts. More always stays on the bar.');
+  el(panel,'p','Select up to four shortcuts. Edit always stays on the bar.');
   const choices=navigationChoices(state.job);
   const selected=[...new Set(state.shortcuts||defaultShortcuts)].filter(k=>Object.hasOwn(choices,k)).slice(0,4);
   const preview=el(panel,'div');preview.className='shortcut-preview';preview.setAttribute('aria-label','Bottom bar preview');
+  const toolsLink=el(panel,'a','All tools and settings');toolsLink.href='workspace.html?tools=1';
   const list=el(panel,'div');list.className='shortcut-checklist';
   const order=[...new Set([...defaultShortcuts,'Trucks','Fuel','Loads','Settlements','Maintenance','Calculators','Escrows',...Object.keys(choices)])];
   const inputs=new Map();
   function refresh(){
     preview.replaceChildren();
-    for(const label of [...selected,'More']){
+    for(const label of [...selected,'Edit']){
       const item=el(preview,'span');item.append(shortcutIcon(label));el(item,'span',label);
     }
     for(const [label,input] of inputs){
       input.checked=selected.includes(label);
-      input.disabled=!input.checked&&selected.length===4;
+      input.disabled=BookStore.readOnly||(!input.checked&&selected.length===4);
     }
   }
   for(const label of order.filter(k=>Object.hasOwn(choices,k))){
@@ -164,6 +165,7 @@ function navigationSettings(){
     input.onchange=()=>{if(input.checked)selected.push(label);else selected.splice(selected.indexOf(label),1);refresh();};
   }
   refresh();
+  if(BookStore.readOnly){el(panel,'p','Navigation settings are read-only for this business.');return;}
   el(panel,'small','Shortcuts appear in the order you select them. Uncheck one to make room.');
   const actions=el(panel,'div');actions.className='shortcut-editor-actions';
   btn(actions,'Save shortcuts',async()=>{state.shortcuts=[...selected];await save();location.reload();}).classList.add('primary');
@@ -189,10 +191,10 @@ function dashboardSettings(){
 function render(){
   content.replaceChildren();const step=state.step;
   if(step===5 && registry[state.job]){
-    if(new URLSearchParams(location.search).get('settings')==='navigation'&&!BookStore.readOnly)return navigationSettings();
+    if(new URLSearchParams(location.search).get('settings')==='navigation')return navigationSettings();
     if(new URLSearchParams(location.search).get('settings')==='dashboard'&&!BookStore.readOnly)return dashboardSettings();
     if(new URLSearchParams(location.search).has('tools')){
-      el(content,'h1','More');const tools=el(content,'div');tools.className='actions workspace-nav';
+      el(content,'h1','All tools and settings');const tools=el(content,'div');tools.className='actions workspace-nav';
       if(!BookStore.readOnly){const edit=el(tools,'a','Edit bottom navigation');edit.href='workspace.html?settings=navigation';}
       for(const [,label,url] of dashboardLinks(window.RoadCommercial?.status)){const a=el(tools,'a',label);a.href=url;}
       for(const {label,href} of businessShortcuts(state.job)){const a=el(tools,'a',label);a.href=href;}

@@ -12,7 +12,7 @@ function shortcutIcon(label){
     Ledger:'M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14',
     'Quick Add':'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 12h8 M12 8v8',
     Reports:'M3 12h5v9H3z M9 4h5v17H9z M15 8h5v13h-5z',
-    More:'M3 8h18 M3 16h11',Trucks:truck,Trucking:truck,Fuel:fuel,'Add Fuel':fuel,
+    Edit:'M4 16l-1 5 5-1L21 7l-4-4z M14 6l4 4',Trucks:truck,Trucking:truck,Fuel:fuel,'Add Fuel':fuel,
     Loads:'M3 7l9-4 9 4-9 5z M3 7v10l9 5 9-5V7 M12 12v10',
     Settlements:'M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h6',
     Maintenance:'M14 4a6 6 0 0 0-7 8l-5 5 4 4 6-6a6 6 0 0 0 8-8l-4 4-3-3z',
@@ -42,19 +42,19 @@ function installBusinessTabs(entry,profile,readOnly){
     if(location.pathname===target.pathname && (!target.search || location.search===target.search || (k==='Ledger'&&entry==='app.js') || (k==='Home'&&!location.search)) && (!target.hash||target.hash===location.hash))action.setAttribute('aria-current','page');
     return action;
   });
-  const more=document.createElement('a');more.href='workspace.html?tools=1';more.textContent='More';more.className='navlink';
-  more.prepend(shortcutIcon('More'));
+  const edit=document.createElement('a');edit.href='workspace.html?settings=navigation';edit.textContent='Edit';edit.className='navlink';
+  edit.prepend(shortcutIcon('Edit'));
   const matches=actions.filter(a=>a.getAttribute('aria-current')==='page');
   const active=matches.find(a=>a.href===location.href)||matches.find(a=>a.search)||matches[0];
   for(const a of matches)if(a!==active)a.removeAttribute('aria-current');
-  if(location.search==='?tools=1'||location.search==='?settings=navigation'){more.setAttribute('aria-current','page');for(const a of actions)a.removeAttribute('aria-current');}
+  if(location.search==='?tools=1'||location.search==='?settings=navigation'){edit.setAttribute('aria-current','page');for(const a of actions)a.removeAttribute('aria-current');}
   // The ledger binds its legacy home control during initialization, even when unpinned.
   if(entry==='app.js'&&!actions.includes(ledger)){ledger.hidden=true;document.querySelector('main').append(ledger);}
   nav.classList.toggle('trucking-tabs',job==='truck');
   const settings=document.getElementById('account');
   if(entry==='app.js' && settings){document.querySelector('.workspace-heading .workspace-nav').append(settings);}
   nav.classList.add('mechanic-tabs','business-tabs');nav.setAttribute('aria-label','Business navigation');
-  nav.replaceChildren(...actions,more);if(!nav.isConnected)document.body.append(nav);
+  nav.replaceChildren(...actions,edit);if(!nav.isConnected)document.body.append(nav);
   document.body.classList.add('has-mechanic-tabs');
 }
 function navigationChoices(job,readOnly=BookStore.readOnly){
