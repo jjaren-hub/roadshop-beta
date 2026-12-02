@@ -177,7 +177,7 @@ function render(){
       el(content,'h1','More');const tools=el(content,'div');tools.className='actions workspace-nav';
       for(const [,label,url] of dashboardLinks(window.RoadCommercial?.status)){const a=el(tools,'a',label);a.href=url;}
       for(const {label,href} of businessShortcuts(state.job)){const a=el(tools,'a',label);a.href=href;}
-      const settings=el(tools,'a','Customize navigation and dashboard');settings.href='workspace.html?settings=dashboard';return;
+      const settings=el(tools,'a','Customize navigation and dashboard');settings.href='workspace.html?settings=dashboard';const appSettings=el(tools,'a','App settings');appSettings.href='ledger.html?ledger&settings=1';return;
     }
     dashboard();
     if(state.guide && state.guide!=='dismissed'){

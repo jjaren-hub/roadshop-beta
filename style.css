@@ -590,3 +590,21 @@ header.earnkeep-header img{max-height:115px}
   html .ledger-summary dd {margin:0;text-align:end;font-variant-numeric:tabular-nums}
   @media(min-width:720px){html .simple-ledger #inline-entry {grid-template-columns:2fr 1fr 1fr auto}}
 }
+
+/* Simple mode uses a single reading column and lightweight section dividers. */
+@media screen {
+  html[data-layout-mode=simple] .ek-sidebar-layout > .earnkeep-header {display:none}
+  html[data-layout-mode=simple] .ek-sidebar-layout main {width:100%;max-width: min(100%,800px);box-sizing:border-box}
+  html[data-layout-mode=simple] main .card.disclosure {
+    background:transparent;border:0;border-bottom:1px solid var(--ek-line);
+    padding:5px 0;margin:0;border-radius:0;box-shadow:none;
+  }
+  html[data-layout-mode=simple] main .disclosure-toggle {text-align:start;padding-inline:0}
+  html[data-layout-mode=simple] main .disclosure-closed > .actions:not([data-card-action]),
+  html[data-layout-mode=simple] main .disclosure-closed > .workspace-nav:not([data-card-action]) {display:none!important}
+  html[data-layout-mode=simple] main .widget-grid {grid-template-columns:minmax(0,1fr);gap:0}
+  html[data-layout-mode=simple] main .retention-metrics > p,
+  html[data-layout-mode=simple] main .workbook-metric {background:transparent;border:0;border-bottom:1px solid var(--ek-line);border-radius:0}
+  html[data-layout-mode=simple] .workspace-heading {padding-block:4px;margin-block:0;border:0;box-shadow:none}
+  html[data-layout-mode=simple] :is(summary,.disclosure-toggle):focus-visible {outline:2px solid var(--ek-focus)}
+}

@@ -113,6 +113,27 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await page.reload();await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();assert.equal(await guide.count(),0);
    if(process.env.EARNKEEP_SCREENSHOT_DIR)await page.screenshot({path:process.env.EARNKEEP_SCREENSHOT_DIR+'/dashboard.png'});
  }
+ if(job==='truck'){
+   const booksBefore=JSON.stringify((await localSpaces())[0].books);
+   await page.goto(root+'workspace.html?tools=1');
+   await page.locator('#content').getByRole('link',{name:'App settings',exact:true}).click();
+   const layout=page.getByLabel('App layout',{exact:true});
+   assert.equal(await layout.inputValue(),'full');await layout.selectOption('simple');
+   await page.goto(root+'workspace.html?home=1');await page.locator('.widget-grid .disclosure-closed').first().waitFor();
+   assert.equal(await page.locator('html').getAttribute('data-layout-mode'),'simple');
+   const collapsed=page.locator('.widget-grid .disclosure-closed .disclosure-toggle').first();
+   const name=await collapsed.getAttribute('aria-label');await collapsed.click();
+   assert.equal(await page.getByRole('button',{name,exact:true}).getAttribute('aria-expanded'),'true');
+   await page.reload();await page.getByRole('button',{name,exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name,exact:true}).getAttribute('aria-expanded'),'true');
+   await page.goto(root+'trucking.html');await page.locator('#truck-controls .ek-section-select').waitFor();
+   assert.equal(await page.locator('html').getAttribute('data-layout-mode'),'simple');
+   await page.goto(root+'ledger.html?ledger&settings=1');assert.equal(await layout.inputValue(),'simple');
+   await layout.selectOption('full');await page.goto(root+'workspace.html?home=1');await page.locator('.widget-grid').waitFor();
+   assert.equal(await page.locator('html').getAttribute('data-layout-mode'),'full');
+   assert.equal(JSON.stringify((await localSpaces())[0].books),booksBefore);
+   console.log('PASS layout switch, reload, module navigation, card expansion and unchanged business books');
+ }
  const businessNav=page.getByRole('navigation',{name:'Business navigation'});
  assert.deepEqual(await businessNav.locator('a,button').allTextContents(),['Home','Ledger','Quick Add','Reports','More']);
  await page.goto(root+'workspace.html?settings=dashboard');
