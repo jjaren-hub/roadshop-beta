@@ -272,7 +272,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await lines.nth(1).getByLabel('Split category').fill('Interest');await lines.nth(1).getByLabel('Split classification').selectOption('interest');await lines.nth(1).getByLabel('Split amount ($)').fill('2.44');
    await button('Save confirmed transaction').click();await page.getByText('Allocate the full transaction amount before saving.').waitFor();
    await lines.nth(1).getByLabel('Split amount ($)').fill('2.45');await button('Save confirmed transaction').click();
-   const card=page.locator('section.card').filter({has:page.getByRole('heading',{name:'Fixture loan · $10.00',exact:true})});await card.getByRole('button',{name:'Edit',exact:true}).click();
+   const card=page.locator('section.card').filter({has:page.getByRole('heading',{name:'Fixture loan · $10.00',exact:true})});await card.locator('.transaction-detail > summary').click();await card.getByRole('button',{name:'Edit',exact:true}).click();
    assert.equal(await lines.nth(1).getByLabel('Split amount ($)').inputValue(),'2.45');await button('Cancel').click();
    await page.goto(root+'reports.html');await page.getByRole('cell',{name:'$102.45',exact:true}).first().waitFor();
  }
