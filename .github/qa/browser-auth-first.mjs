@@ -386,10 +386,11 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await page.goto(root+'trucking.html?tab=loads');await page.getByRole('heading',{name:'Load L-100 · Paid',exact:true}).waitFor();await button('View load').click();assert(await page.getByLabel('Load stage',{exact:true}).isDisabled());assert.equal(await page.getByLabel('Comments (optional)',{exact:true}).inputValue(),'Pickup #00412\nGate 3');assert.equal(await button('Mark paid').count(),0);
    await page.getByRole('navigation',{name:'Business navigation'}).getByRole('link',{name:'Add Fuel',exact:true}).click();
    const fuelDialog=page.getByRole('dialog',{name:'Add Fuel',exact:true});await fuelDialog.waitFor();
+   await fuelDialog.getByText('Add DEF',{exact:true}).click();
    for(const [label,value] of [['Location','Fixture fuel stop'],['Diesel gallons','100'],['Diesel price ($/gal)','4.259'],['DEF gallons','5'],['DEF price ($/gal)','3.50'],['Truck odometer','750']])await fuelDialog.getByLabel(label,{exact:true}).fill(value);
    await fuelDialog.getByLabel('Load number',{exact:true}).selectOption({label:'L-100'});
-   assert.equal(await fuelDialog.getByLabel('Diesel MPG',{exact:true}).inputValue(),'Awaiting additional purchase');assert.equal(await fuelDialog.getByLabel('DEF MPG',{exact:true}).inputValue(),'Awaiting additional purchase');
-   await button('Save fuel purchase').click();await fuelDialog.waitFor({state:'detached'});
+   assert.equal(await fuelDialog.getByLabel(/MPG/).count(),0);
+   await button('Save Fuel Purchase').click();await fuelDialog.waitFor({state:'detached'});
    const fuelRows=(await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.source==='trucking-fuel');assert.equal(fuelRows.length,2);assert.equal(fuelRows.reduce((n,r)=>n+r.cents,0),44340);assert(fuelRows.every(r=>r.ref==='L-100'&&r.fuel.loadId&&r.fuel.odometer===750));
    await page.goto(root+'trucking.html');await page.getByText('Actual recorded miles: 750',{exact:true}).waitFor();await page.getByText('Total contracted paid miles: 1000',{exact:true}).waitFor();await page.goto(root+'trucking.html?tab=fleet');await button('Edit truck Load fixture truck').click();assert.equal(await page.getByLabel('Current mileage',{exact:true}).inputValue(),'750');
    await page.goto(root+'trucking.html?tab=loads');await button('View load').click();await page.getByText('Total linked fuel expense: $443.40',{exact:true}).waitFor();
@@ -424,11 +425,12 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await page.getByRole('navigation',{name:'Business navigation'}).getByRole('link',{name:'Add Fuel',exact:true}).click();
    const mileageFuel=page.getByRole('dialog',{name:'Add Fuel',exact:true});
    await mileageFuel.getByLabel('Truck',{exact:true}).selectOption({label:'Mileage QA truck'});
+   await mileageFuel.getByText('Add DEF',{exact:true}).click();
    for(const [label,value] of [['Location','Fixture mileage stop'],['Diesel gallons','100'],['Diesel price ($/gal)','4'],['DEF gallons','5'],['DEF price ($/gal)','4'],['Truck odometer','101250']]){
      await mileageFuel.getByLabel(label,{exact:true}).fill(value);
    }
    await mileageFuel.getByLabel('Load number',{exact:true}).selectOption({label:'L-1208'});
-   await button('Save fuel purchase').click();
+   await button('Save Fuel Purchase').click();
    await mileageFuel.waitFor({state:'detached'});
    await page.goto(root+'trucking.html');
    await page.getByLabel('Filter by truck',{exact:true}).selectOption('Mileage QA truck');
