@@ -523,9 +523,7 @@ header.earnkeep-header img{max-height:115px}
   @media(min-width:640px) {
     html .qform:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
     html .qform > :not(label) {grid-column:1/-1}
-    html .card.ledger-tap-card {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center}
-    html .ledger-tap-card > :not(h2,.actions) {grid-column:1/-1}
-    html .ledger-tap-card > .actions {grid-column:2;grid-row:1}
+
   }
 }
 
@@ -554,4 +552,18 @@ header.earnkeep-header img{max-height:115px}
     }
     html main .card:has(> label + label) > :not(label) {grid-column:1/-1}
   }
+}
+
+@media screen {
+  html main .card.ledger-tap-card {position:relative}
+  html main .ledger-tap-card h2 {margin-inline-end:76px}
+  html .ledger-row-open small {display:block;font-size:.82rem;font-weight:400;color:var(--ek-muted)}
+  html .transaction-detail > summary {
+    position:absolute;
+    inset:5px 10px auto auto;
+    min-width:64px;
+    text-align:center;
+    font-size:.875rem;
+  }
+  html .transaction-detail[open] {padding-block:4px 8px}
 }
