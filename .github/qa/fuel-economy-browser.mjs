@@ -14,7 +14,7 @@ try{
  }
  const proxy=process.env.EARNKEEP_TEST_PROXY;
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox'],...(proxy?{proxy:{server:proxy}}:{})});
- const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const context=await browser.newContext({viewport:{width:Number(process.env.EARNKEEP_QA_WIDTH||390),height:844},isMobile:!process.env.EARNKEEP_QA_WIDTH,hasTouch:!process.env.EARNKEEP_QA_WIDTH,serviceWorkers:'block'});
  // These detailed editing and billing workflows exercise the saved Full layout.
  await context.addInitScript(()=>localStorage.setItem('earnkeep-layout-mode','full'));
  const owner=randomUUID();
@@ -76,34 +76,62 @@ try{
   await button('Save truck').click();
   await page.getByRole('heading',{name,exact:true}).waitFor();
  }
- async function addFuel({truck,date,location,odometer='',diesel='',def='',expected={},invalid=false}){
+ await page.evaluate(async dates=>{
+  const profile=JSON.parse(BookStore.getItem(Planning.key)), loads=profile.trucking.loads;
+  for(const truck of profile.trucking.trucks)for(let i=1;i<=8;i++){
+   const stage=i===8?'Picked up':i===7?'Planned':'Delivered';
+   loads.push({kind:'record',id:truck.id+'-load-'+i,truck:truck.name,number:'Load '+i,stage,pickupDate:i===7?dates[2]:dates[0],deliveryDate:i<=2?dates[0]:dates[1],pickupCity:i===1?'Older City':'Fixture City'});
+  }
+  await BookStore.setItem(Planning.key,JSON.stringify(profile));
+ },[open,partialDay,end]);
+ let lastTruck;
+ async function addFuel({truck,date,location,odometer='',diesel='',def='',invalid=false}){
   await go('finance.html?tab=ledger&add=fuel');
   const dialog=page.getByRole('dialog',{name:'Add Fuel',exact:true});
   await dialog.waitFor();
   assert.equal(await dialog.getByRole('checkbox',{name:/filled to full/i}).count(),0);
   assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth&&document.documentElement.scrollWidth<=innerWidth));
-  await label('Truck',dialog).selectOption({label:truck});
-  for(const [field,value] of [['Date',date],['Location',location],['Truck odometer',odometer],['Diesel gallons',diesel],['Diesel price ($/gal)',diesel?'4':''],['DEF gallons',def],['DEF price ($/gal)',def?'3':'']]){
-   await label(field,dialog).fill(value);
+  assert.equal(await label('Date',dialog).inputValue(),today);
+  assert.equal(await dialog.getByLabel(/MPG/).count(),0);
+  assert.equal(await label('DEF gallons',dialog).isVisible(),false);
+  if(lastTruck)assert.equal(await label('Truck',dialog).locator('option:checked').textContent(),lastTruck);
+  await label('Truck',dialog).selectOption({label:truck});lastTruck=truck;
+  const load=label('Load number',dialog);
+  assert.deepEqual((await load.locator('option').allTextContents()).slice(0,3),['No load / unassigned','Load 7','Load 8']);
+  assert.equal(await load.locator('option').count(),6);
+  if(location==='B partial one'){
+   await dialog.getByText('Search older loads',{exact:true}).click();
+   await label('Search by load number or city',dialog).fill('Older City');
+   await load.selectOption({label:'Load 1'});
+   await dialog.getByText('Search older loads',{exact:true}).click();
+   await load.locator('option:nth-child(6)').waitFor({state:'attached'});
+   assert.equal(await load.locator('option:checked').textContent(),'Load 1');
+   assert.equal(await load.locator('option').count(),6);
   }
-  for(const [fuel,value] of Object.entries(expected))assert.equal(await label(fuel+' MPG',dialog).inputValue(),value);
-  await button('Save fuel purchase',dialog).click();
+  if(def)await dialog.getByText('Add DEF',{exact:true}).click();
+  for(const [field,value] of [['Date',date],['Location',location],['Truck odometer',odometer],['Diesel gallons',diesel],['Diesel price ($/gal)',diesel?'4':''],['DEF gallons',def],['DEF price ($/gal)',def?'3':'']]){
+   if(!field.startsWith('DEF')||def)await label(field,dialog).fill(value);
+  }
+  const expectedCost=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(diesel)*4+Number(def)*3);
+  await dialog.getByText('Purchase total: '+expectedCost,{exact:true}).waitFor();
+  assert(await button('Save Fuel Purchase',dialog).evaluate(b=>b.offsetWidth===b.parentElement.clientWidth&&getComputedStyle(b).backgroundColor==='rgb(185, 229, 114)'));
+  await button('Save Fuel Purchase',dialog).click();
   if(invalid){
    await dialog.getByText('Enter a valid whole truck odometer reading or leave it blank.',{exact:true}).waitFor();
    await label('Truck odometer',dialog).fill('');
-   await button('Save fuel purchase',dialog).click();
+   await button('Save Fuel Purchase',dialog).click();
   }
   await dialog.waitFor({state:'detached'});
  }
- await addFuel({truck:'Quarter tank QA',date:open,location:'A opening',odometer:'500050',diesel:'150',def:'5',expected:{Diesel:'Awaiting additional purchase',DEF:'Awaiting additional purchase'}});
- await addFuel({truck:'Quarter tank QA',date:partialDay,location:'DEF opening',odometer:'500350',def:'7',expected:{DEF:'42.86 MPG'}});
- await addFuel({truck:'Quarter tank QA',date:end,location:'A close',odometer:'501250',diesel:'160',expected:{Diesel:'7.50 MPG'}});
- await addFuel({truck:'Quarter tank QA',date:end,location:'DEF close (recorded out of order)',odometer:'500950',def:'6',expected:{DEF:'69.23 MPG'}});
+ await addFuel({truck:'Quarter tank QA',date:open,location:'A opening',odometer:'500050',diesel:'150',def:'5'});
+ await addFuel({truck:'Quarter tank QA',date:partialDay,location:'DEF opening',odometer:'500350',def:'7'});
+ await addFuel({truck:'Quarter tank QA',date:end,location:'A close',odometer:'501250',diesel:'160'});
+ await addFuel({truck:'Quarter tank QA',date:end,location:'DEF close (recorded out of order)',odometer:'500950',def:'6'});
  await addFuel({truck:'Empty tank QA',date:open,location:'B opening',odometer:'100000',diesel:'110'});
  await addFuel({truck:'Empty tank QA',date:partialDay,location:'B partial two (recorded first)',odometer:'100500',diesel:'40'});
  await addFuel({truck:'Empty tank QA',date:partialDay,location:'B partial one',odometer:'100300',diesel:'50'});
- await addFuel({truck:'Empty tank QA',date:end,location:'B close',odometer:'100900',diesel:'60',expected:{Diesel:'6.00 MPG'}});
- await addFuel({truck:'Full tank QA',date:end,location:'Full tank truck, unconfirmed fill',odometer:'70050',diesel:'10',expected:{Diesel:'Awaiting additional purchase'}});
+ await addFuel({truck:'Empty tank QA',date:end,location:'B close',odometer:'100900',diesel:'60'});
+ await addFuel({truck:'Full tank QA',date:end,location:'Full tank truck, unconfirmed fill',odometer:'70050',diesel:'10'});
  await addFuel({truck:'Full tank QA',date:end,location:'Full tank truck, missing odometer',odometer:'-1',diesel:'12',invalid:true});
  const saved=await ledger();
  assert.equal(saved.length,11);
@@ -143,9 +171,11 @@ try{
  await partialCard.locator('.transaction-detail > summary').click();
  await button('Edit fuel purchase',partialCard).click();
  const edit=page.getByRole('dialog',{name:'Edit fuel purchase',exact:true});
+ assert.equal(await label('Load number',edit).locator('option:checked').textContent(),'Load 1');
  await label('Diesel gallons',edit).fill('60');
  await button('Save fuel changes',edit).click();
  await edit.waitFor({state:'detached'});
+ assert.equal((await ledger()).find(r=>r.party==='B partial one').fuel.loadId,saved.find(r=>r.party==='B partial one').fuel.loadId);
  const closingCard=page.locator('.ledger-tap-card').filter({hasText:'B close'});
  await closingCard.locator('.transaction-detail > summary').click();
  await closingCard.getByText(/5\.63 MPG/).waitFor();

@@ -635,3 +635,15 @@ header.earnkeep-header img{max-height:115px}
  html .fuel-entry > :is(p,small) {grid-column:1/-1;margin-block:4px}
  html .fuel-entry :is(input,select) {width:100%;min-width:0}
 }
+
+@media screen {
+ #finance-editor.fuel-entry > :is(details,.fuel-load-field,.fuel-save,.fuel-cancel) {grid-column:1/-1}
+ #finance-editor.fuel-entry details {margin:0;padding:0;background:transparent;border:0}
+ #finance-editor.fuel-entry summary {min-height:40px;padding-block:8px;color:var(--ek-text);cursor:pointer}
+ .fuel-def-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+ .fuel-def-fields label {min-width:0;margin:0}
+ .fuel-entry .fuel-total {font-weight:750}
+ #finance-editor.fuel-entry .fuel-save {width:100%;min-height:46px;background:#b9e572;border-color:#b9e572;color:#172510;font-weight:750}
+ #finance-editor.fuel-entry .fuel-cancel {width:100%}
+ .fuel-entry details p:empty {display:none}
+}

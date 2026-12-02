@@ -95,47 +95,65 @@ function fuelEditor(original=null){
  const d=entryDialog(original?'Edit fuel purchase':'Add Fuel'),p=el(d,'div');p.id='finance-editor';p.className='fuel-entry';
  const data=Trucking.state(profile),fuel=original?.fuel;
  if(!data.trucks.length){el(p,'p','Add a truck before recording fuel.');const link=el(p,'a','Manage trucks');link.href='trucking.html?tab=fleet';button(p,'Cancel',()=>d.close());d.showModal();return;}
- const truckId=original?data.trucks.find(t=>fuel.truckId?t.id===fuel.truckId:t.name===original.vehicle||t.id===original.vehicle)?.id||'':data.trucks.length===1?data.trucks[0].id:'';
+ const preference='earnkeep:last-fuel-truck:'+BookStore.ownerId+':'+BookStore.id;
+ let rememberedTruck='';
+ try{rememberedTruck=localStorage.getItem(preference)||'';}catch{}
+ const originalTruck=data.trucks.find(t=>fuel?.truckId?t.id===fuel.truckId:t.name===original?.vehicle||t.id===original?.vehicle);
+ const truckId=original?originalTruck?.id||'':data.trucks.find(t=>t.id===rememberedTruck)?.id||(data.trucks.length===1?data.trucks[0].id:'');
  const f={truckId:input(p,'Truck',truckId,'text',[['','Choose truck'],...data.trucks.map(t=>[t.id,t.name])]),date:input(p,'Date',original?.date||today(),'date'),location:input(p,'Location',original?.party||'')};
- const products=[];
- for(const [label,k] of [['Diesel','diesel'],['DEF','def']]){
-  if(original&&original.category!==label)continue;
-  const gallons=f[k+'Gallons']=input(p,label+' gallons',fuel?.gallons??'','number');
-  const price=f[k+'Price']=input(p,label+' price ($/gal)',fuel?.price??'','number');
-  for(const control of [gallons,price]){control.step='any';control.min='0';control.inputMode='decimal';}
-  const mpg=input(p,label+' MPG','','text');mpg.readOnly=true;mpg.placeholder='Awaiting additional purchase';
-  products.push({label,gallons,price,mpg});
- }
- f.odometer=input(p,'Truck odometer',fuel?.odometer??'','number');f.loadId=input(p,'Load number','','text',[['','No load / unassigned']]);
+ f.odometer=input(p,'Truck odometer',fuel?.odometer??'','number');
  f.odometer.step='1';f.odometer.min='0';f.odometer.inputMode='numeric';f.date.max=today();
- const status=el(p,'p');status.setAttribute('aria-live','polite');
+ const products=[];
+ const addProduct=(parent,label,key)=>{
+  const gallons=f[key+'Gallons']=input(parent,label+' gallons',fuel?.gallons??'','number');
+  const price=f[key+'Price']=input(parent,label+' price ($/gal)',fuel?.price??'','number');
+  for(const control of [gallons,price]){control.step='any';control.min='0';control.inputMode='decimal';}
+  products.push({gallons,price});
+ };
+ if(!original||original.category==='Diesel')addProduct(p,'Diesel','diesel');
+ if(original?.category==='DEF')addProduct(p,'DEF','def');
+ if(!original){
+  const supplemental=el(p,'details');el(supplemental,'summary','Add DEF');
+  const fields=el(supplemental,'div');fields.className='fuel-def-fields';
+  addProduct(fields,'DEF','def');
+ }
+ f.loadId=input(p,'Load number','','text',[['','No load / unassigned']]);
+ f.loadId.parentElement.className='fuel-load-field';
+ const finder=el(p,'details');el(finder,'summary','Search older loads');
+ const search=input(finder,'Search by load number or city','','search');
+ const searchStatus=el(finder,'p');searchStatus.setAttribute('role','status');
+ const status=el(p,'p');status.className='fuel-total';status.setAttribute('aria-live','polite');
  const values=()=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.value.trim()]));
- function choices(loadId=f.loadId.value){
-  const t=data.trucks.find(x=>x.id===f.truckId.value);
-  f.loadId.replaceChildren(new Option('No load / unassigned',''));
-  for(const l of data.loads.filter(x=>x.kind==='record'&&x.truck===t?.name))f.loadId.add(new Option(l.number,l.id));
-  if([...f.loadId.options].some(x=>x.value===loadId))f.loadId.value=loadId;
-  recalc();
+ const active=load=>!['Delivered','Paid'].includes(load.stage);
+ function choices(selected=f.loadId.value){
+  const truck=data.trucks.find(x=>x.id===f.truckId.value);
+  const history=data.loads.filter(x=>x.kind==='record'&&x.truck===truck?.name).sort((a,b)=>{
+   if(active(a)!==active(b))return active(a)?-1:1;
+   const date=active(a)?'pickupDate':'deliveryDate';
+   return (b[date]||'').localeCompare(a[date]||'')||b.number.localeCompare(a.number);
+  });
+  const query=finder.open?search.value.trim().toLowerCase():'';
+  const results=history.filter(load=>[load.number,load.pickupCity,load.deliveryCity].some(value=>value?.toLowerCase().includes(query)));
+  const pinned=history.find(load=>load.id===selected)||(selected&&selected===fuel?.loadId&&truck?.id===originalTruck?.id?{id:selected,number:original.ref||'Previously assigned load'}:null);
+  const visible=results.slice(0,5);
+  if(pinned&&!visible.some(load=>load.id===selected)){if(visible.length===5)visible.pop();visible.push(pinned);}
+  f.loadId.replaceChildren(new Option('No load / unassigned',''),...visible.map(load=>new Option(load.number,load.id)));
+  if(pinned)f.loadId.value=selected;
+  searchStatus.textContent=query?(results.length?results.length+' matching load'+(results.length===1?'':'s')+'. Select a load above.':'No matching loads.'):'';
  }
  function recalc(){
-  const input=values(),others=original?rows.filter(r=>r.id!==original.id):rows;
   const total=products.reduce((n,x)=>n+Math.round(Number(x.gallons.value)*Number(x.price.value)*100),0);
   status.textContent='Purchase total: '+money(total);
-  for(const product of products)product.mpg.value='';
-  try{
-   const draft=Trucking.fuelPurchase(input,data,rows,today(),id,original);
-   const readings=Trucking.fuelReadings([...others,...draft.added],data.trucks.find(t=>t.id===input.truckId));
-   for(const product of products){
-    const row=draft.added.find(r=>r.category===product.label);
-    if(row)product.mpg.value=Trucking.fuelEconomyLabel(readings.get(row.id));
-   }
-  }catch{/* Incomplete drafts have no preview. Validation runs on Save. */}
  }
- f.truckId.onchange=()=>choices();
- for(const [k,v] of Object.entries(f))if(k!=='truckId')v.oninput=recalc;
- choices(fuel?.loadId);
- el(p,'small','Estimated MPG uses miles since the first purchase divided by all gallons bought afterward. Diesel and DEF are tracked separately. Add an odometer to see the estimate.');
- button(p,original?'Save fuel changes':'Save fuel purchase',async()=>{
+ f.truckId.onchange=()=>{
+  if(!original)try{localStorage.setItem(preference,f.truckId.value);}catch{}
+  search.value='';choices('');
+ };
+ search.oninput=()=>choices();
+ finder.addEventListener('toggle',()=>choices());
+ for(const {gallons,price} of products){gallons.oninput=recalc;price.oninput=recalc;}
+ choices(fuel?.loadId);recalc();
+ button(p,original?'Save fuel changes':'Save Fuel Purchase',async()=>{
   if(original&&(!rows.some(r=>r.id===original.id)||F.linkedForDeletion(original,profile,rows)))throw Error('This transaction is unavailable, linked or reversed.');
   const q=Trucking.fuelPurchase(values(),data,rows,today(),id,original),others=all().filter(r=>r.id!==original?.id);
   const reversals=new Set(others.filter(r=>r.sign===-1).map(r=>r.reversalOf));
@@ -143,7 +161,7 @@ function fuelEditor(original=null){
   if(duplicate&&!confirm('Possible matching fuel expense already exists. Confirm this is a separate purchase.'))return;
   await save(original?rows.map(r=>r.id===original.id?q.added[0]:r):[...rows,...q.added]);
   d.close();tab='ledger';render();feedback.textContent=original?'Fuel purchase updated.':'Fuel purchase saved.';
- });button(p,'Cancel',()=>d.close());d.showModal();
+ }).classList.add('fuel-save');button(p,'Cancel',()=>d.close()).classList.add('fuel-cancel');d.showModal();
 }
 function editor(r={},bill=null,quick=''){if(quick==='fuel'&&profile?.job==='truck')return fuelEditor();if(r.id&&(r.fuel||F.linkedForDeletion(r,profile,rows)))return openEntry(r);const d=entryDialog(r.id?'Edit entry':quick==='fuel'?'Add Fuel':quick==='expense'?'Add expense':'New entry');const p=el(d,'div');p.id='finance-editor';const classification=input(p,'Accounting classification',F.kind(r.type?r:{type:'Expense'}),'text',classes);const category=input(p,'Category (custom allowed)',r.category||bill?.name||'');const amount=input(p,'Amount ($)',r.cents?dollars(r.cents):bill?.amount??'');const date=input(p,'Transaction date',r.date||today(),'date');
 amount.inputMode='decimal';

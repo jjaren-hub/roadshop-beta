@@ -121,7 +121,10 @@ function fuelPurchase(v,data,rows,today,id,original=null){
  const t=data.trucks.find(x=>x.id===v.truckId);if(!t)throw Error('Choose a truck first.');
  requireDate(v.date);if(v.date>today)throw Error('Fuel date cannot be in the future.');
  const location=clean(v.location,180);if(!location)throw Error('Enter fuel location.');
- const load=v.loadId?data.loads.find(x=>x.kind==='record'&&x.id===v.loadId&&x.truck===t.name):null;if(v.loadId&&!load)throw Error('Choose a load assigned to this truck.');
+ const load=v.loadId?data.loads.find(x=>x.kind==='record'&&x.id===v.loadId&&x.truck===t.name):null;
+ const keepHistorical=Boolean(v.loadId&&v.loadId===original?.fuel?.loadId&&
+  (original.fuel.truckId?original.fuel.truckId===t.id:original.vehicle===t.name||original.vehicle===t.id));
+ if(v.loadId&&!load&&!keepHistorical)throw Error('Choose a load assigned to this truck.');
  const raw=String(v.odometer??'').trim();
  const odometer=raw===''?null:Number(raw);
  if(raw!==''&&(!/^\d+$/.test(raw)||!fuelOdometer(odometer)||odometer>1e9))throw Error('Enter a valid whole truck odometer reading or leave it blank.');
@@ -146,10 +149,10 @@ function fuelPurchase(v,data,rows,today,id,original=null){
  if(!parts.length)throw Error('Enter diesel or DEF purchased.');
  const purchaseId=original?.fuel.purchaseId||id();
  const added=parts.map(x=>{
-  const fields=row({id:original?.id||id(),date:v.date,truck:t.name,category:x.category,classification:'expense',cents:x.cents,ref:load?.number||'',note:'Fuel purchase at '+location,source:'trucking-fuel',externalId:original?.externalId||purchaseId+'-'+x.category.toLowerCase()});
+  const fields=row({id:original?.id||id(),date:v.date,truck:t.name,category:x.category,classification:'expense',cents:x.cents,ref:load?.number||(keepHistorical?original.ref:''),note:'Fuel purchase at '+location,source:'trucking-fuel',externalId:original?.externalId||purchaseId+'-'+x.category.toLowerCase()});
   return F.check({...original,...fields,party:location,
    ...(original?{audit:F.audit(original,'edited fuel purchase',JSON.stringify({date:original.date,cents:original.cents,fuel:original.fuel}))}:{}),
-   fuel:{...original?.fuel,purchaseId,truckId:t.id,loadId:load?.id||'',odometer:odometer??'',previous,miles,gallons:x.gallons,price:x.price,mpg:null}});
+   fuel:{...original?.fuel,purchaseId,truckId:t.id,loadId:load?.id||(keepHistorical?v.loadId:''),odometer:odometer??'',previous,miles,gallons:x.gallons,price:x.price,mpg:null}});
  });
  return {added,previous,odometer,miles,total:parts.reduce((n,x)=>n+x.cents,0),parts};
 }
