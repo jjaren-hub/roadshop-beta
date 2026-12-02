@@ -2,7 +2,7 @@
 // native validation and each module's existing listeners survive a toggle.
 (() => {
   const candidates = '.card, details';
-  const excluded = 'dialog, .customer-document, #wizard:not([data-edit-settings]), #guest, #local-disclosure, #tax-disclaimer-gate, #tax-disclaimer-notice, .ledger-tap-card';
+  const excluded = '#first-time-guide, dialog, .customer-document, #wizard:not([data-edit-settings]), #guest, #local-disclosure, #tax-disclaimer-gate, #tax-disclaimer-notice, .ledger-tap-card';
   const paths = new WeakMap();
   const secondary = new Set(['Fixed expenses', 'Break-even revenue', 'Revenue targets',
     'Optional daily external backups', 'Older Road & Shop / EarnKeep records',
@@ -221,7 +221,7 @@
   function build(){
     if(document.body.hasAttribute('data-auth-pending'))return;
     if(route==='account' && document.getElementById('member')?.hidden){
-      if(side){side.remove();side=null;document.body.classList.remove('ek-sidebar-layout');}
+      if(side){document.querySelector('nav.business-tabs')?.remove();side.remove();side=null;document.body.classList.remove('ek-sidebar-layout');}
       return;
     }
     if(side)return;
@@ -280,7 +280,7 @@
     side.addEventListener('keydown',e=>{if(e.key==='Escape'&&side.classList.contains('ek-side-open')){close();toggle.focus();}});
     panel.addEventListener('click',e=>{if(e.target.closest('a'))close();});
     document.body.insertBefore(side,document.body.firstChild);
-    document.body.classList.add('ek-sidebar-layout');
+    document.body.classList.add('ek-sidebar-layout');installAccountTabs(side);
   }
   new MutationObserver(build).observe(document.body,{attributes:true,attributeFilter:['data-auth-pending']});
   const member=document.getElementById('member');

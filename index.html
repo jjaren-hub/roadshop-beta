@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="EarnKeep brings income, expenses, business tools and tax planning together for independent workers. Your financial records stay on your device.">
+<meta name="description" content="EarnKeep brings income, expenses, business tools and reporting together for independent workers. Your financial records stay on your device.">
 <meta name="theme-color" content="#101617">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
@@ -14,17 +14,17 @@
 <link rel="icon" href="./icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <script src="landing.js"></script>
-</head>
+<script defer src="seasonal.js"></script></head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="shell header-inner">
     <a class="brand" href="./" aria-label="EarnKeep home"><img src="icon-192.png" width="42" height="42" alt=""><span>Earn<span class="accent">Keep</span></span></a>
-    <nav aria-label="Main navigation"><a class="nav-detail" href="#features">Features</a><a class="nav-detail" href="#privacy">Privacy</a><a class="nav-detail" href="#pricing">Pricing</a><a class="sign-in" href="account.html">Sign in</a><a class="button small" href="subscribe.html">Try for free</a></nav>
+    <nav aria-label="Main navigation"><a class="nav-detail" href="demo.html">Demo</a><a class="nav-detail" href="#privacy">Privacy</a><a class="nav-detail" href="#pricing">Pricing</a><a class="sign-in" href="account.html">Sign in</a><a class="button small" href="subscribe.html">Try for free</a></nav>
   </div>
 </header>
 <main id="main">
-  <section class="shell hero" aria-labelledby="hero-title">
+  <div class="brand-strip"><img src="earnkeep-banner.webp" alt="EarnKeep — Know your numbers. Own your success."></div><section class="shell hero" aria-labelledby="hero-title">
     <div class="hero-copy">
       <p class="eyebrow"><span class="dot"></span> Built for people who work for themselves</p>
       <h1 id="hero-title">Know your numbers.<br><span class="accent">Own your success.</span></h1>
@@ -34,18 +34,10 @@
         <p class="hero-price"><span>Basic · </span><strong>$4.99</strong><span> / month</span></p>
         <p class="hero-price-terms">After trial, plus applicable taxes. Renews automatically unless canceled. Beta checkout is test-only.</p>
       </div>
-      <div class="actions"><a class="button" href="subscribe.html">Start your free trial <span aria-hidden="true">→</span></a><a class="button secondary" href="#features">Explore features</a></div>
+      <div class="actions"><a class="button" href="subscribe.html">Start Free Trial <span aria-hidden="true">→</span></a><a class="button secondary" href="demo.html">Explore Live Demo</a></div>
       <p class="micro">For owner-operators, mechanics and independent businesses.</p>
     </div>
-    <div class="preview" aria-label="Illustrative financial dashboard with fictional amounts">
-      <div class="preview-top"><span><span class="dot"></span> BUSINESS OVERVIEW</span><span class="example-label">Example data</span></div>
-      <div class="profit"><span>Net profit</span><strong>$2,240.00</strong><small>Income minus recorded expenses</small></div>
-      <div class="preview-grid"><div><span>Income</span><b>$6,420.00</b></div><div><span>Expenses</span><b>$4,180.00</b></div></div>
-      <div class="chart-label"><span>Where your revenue goes</span><b>100%</b></div>
-      <div class="chart" role="img" aria-label="65.1 percent expenses and 34.9 percent net profit"><span></span><span></span></div>
-      <div class="legend"><span><i class="expense-key"></i> Expenses · 65.1%</span><span><i class="profit-key"></i> Profit · 34.9%</span></div>
-      <div class="preview-bottom"><span class="lock-mark" aria-hidden="true">✓</span><span><b>Local-first by design</b><small>Your books belong to you.</small></span></div>
-    </div>
+    <figure class="product-shot"><img src="demo-preview.webp" alt="Juniper Freight fictional demo dashboard showing income, expenses and net profit"><figcaption>Trucking demo · Fictional records</figcaption></figure>
   </section>
   <div class="trust-strip"><div class="shell trust-inner"><span>On-device financial storage</span><span>Optional encrypted backups</span><span>Mobile &amp; desktop</span></div></div>
   <section class="shell section" id="industries">
@@ -57,24 +49,16 @@
       <article><span class="card-number">03 / INDEPENDENT BUSINESS</span><h3>Make every dollar count.</h3><p>Stay on top of income, recurring bills, expenses and financial goals, whether you're a contractor or run another small business.</p><ul><li>Income and expense ledger</li><li>Business budgets and bills</li><li>Profit and loss reporting</li></ul></article>
     </div>
   </section>
-  <section class="feature-band" id="features"><div class="shell section">
-    <p class="eyebrow">Your financial toolkit</p><h2>Less guesswork. More clarity.</h2>
-    <div class="cards features-grid">
-      <article><span class="feature-symbol" aria-hidden="true">$</span><h3>Know your profit</h3><p>Track income, expenses and cash movement. Review reports and see the difference between revenue and what you keep.</p></article>
-      <article><span class="feature-symbol" aria-hidden="true">▤</span><h3>Keep records organized</h3><p>Attach receipts, organize transactions and export working reports for your accountant.</p></article>
-      <article><span class="feature-symbol" aria-hidden="true">↗</span><h3>Plan for what's next</h3><p>Build forecasts, set savings goals and estimate tax reserves using your reviewed assumptions. Not professional tax advice.</p></article>
-      <article><span class="feature-symbol" aria-hidden="true">✓</span><h3>Back up with confidence</h3><p>Download complete backups, optionally protect them with a password, verify the saved file and restore on a new device.</p></article>
-    </div>
-  </div></section>
+
   <section class="shell section privacy-layout" id="privacy">
     <div><p class="eyebrow">Privacy by design</p><h2>Your business is your business.</h2><p class="section-intro">EarnKeep stores your business and financial records in your browser on your device, rather than uploading your books to an EarnKeep financial database.</p><p>Online services handle sign-in, account management and subscription authorization. Financial backups are saved to a location you choose.</p></div>
     <div class="privacy-card"><h3>Know how your data is stored</h3><div class="privacy-row"><span class="dot"></span><div><b>On your device</b><p>Transactions, receipts, quotes, invoices and business records.</p></div></div><div class="privacy-row"><span class="dot muted-dot"></span><div><b>Online account services</b><p>Sign-in, account and subscription information.</p></div></div><div class="backup-note"><b>Keep an external backup.</b><p>Clearing browser data or losing a device can erase local records. Sign-in alone cannot recover them. The main local database is not independently encrypted by EarnKeep.</p></div></div>
   </section>
-  <section class="shell section" id="pricing"><p class="eyebrow">Simple monthly pricing</p><h2>EarnKeep · $4.99 per month</h2><p class="section-intro">Basic is $4.99 per month before applicable taxes. Eligible new customers can try it free for seven days. It renews automatically unless canceled. Beta checkout is test-only.</p><a class="button" href="subscribe.html">View subscription</a></section>
+  <section class="shell section" id="pricing"><p class="eyebrow">Simple monthly pricing</p><h2>EarnKeep · $4.99 per month</h2><p class="section-intro">Basic is $4.99 per month before applicable taxes. Eligible new customers can try it free for seven days. It renews automatically unless canceled. Campaign offers may extend eligible trials to 30 days. Enter your campaign code during registration. Beta checkout is test-only.</p><a class="button" href="subscribe.html">View subscription</a></section>
   <section class="shell section questions" id="faq"><p class="eyebrow">A few things to know</p><h2>Frequently asked questions</h2>
     <details><summary>Do I need to install anything?</summary><p>EarnKeep works in supported browsers on mobile and desktop. You can also install it as a web app where supported.</p></details>
     <details><summary>Can I move my records to a new device?</summary><p>Yes. Download and verify a complete backup, sign in to the same account on the other device, and restore the file. Your books do not automatically sync across devices.</p></details>
-    <details><summary>Can EarnKeep file my taxes?</summary><p>No. EarnKeep helps organize records and estimate taxes. Verify your information and consult a qualified tax professional before filing.</p></details>
+
     <details><summary>Can I work without internet?</summary><p>Previously verified accounts may access cached records offline for a limited period. Sign-in, subscription services and some browser features need a connection. The app also supports encrypted pending offline entries.</p></details>
   </section>
   <section class="shell closing"><div><p class="eyebrow">Make your hard work count</p><h2>Take control of your numbers.</h2><p>Start with your business. Build a clearer view of what you earn and keep.</p></div><a class="button" href="subscribe.html">Get started <span aria-hidden="true">→</span></a></section>

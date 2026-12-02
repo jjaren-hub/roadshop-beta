@@ -2,7 +2,7 @@
 const {registry,goals,periods,key,forecast}=Planning;
 const content=document.getElementById('content'), feedback=document.getElementById('feedback');
 const original=BookStore.getItem(key);
-const state=original?JSON.parse(original):{version:2,step:1,complete:false,job:'',profile:{business:BookStore.name},bills:[],operating:{},goals:{},hidden:[]};
+const state=original?JSON.parse(original):{version:2,step:1,complete:false,guide:'active',job:'',profile:{business:BookStore.name},bills:[],operating:{},goals:{},hidden:[]};
 // A completed workspace opens its dashboard on every normal page entry.
 // Editing business settings is an in-page action, not a persisted navigation route.
 if(state.complete && registry[state.job]) state.step=new URLSearchParams(location.search).get('settings')==='1'&&!BookStore.readOnly?1:5;
@@ -106,7 +106,7 @@ function dashboard(){
   const allTools=el(content,'details');el(allTools,'summary','All tools & shortcuts');const more=el(allTools,'div');more.className='workspace-nav dashboard-nav';for(const [k,label,url] of links)if(!(k==='quotes'&&state.job!=='truck'&&state.hidden.includes('quotes')))link(more,label,url,k);
   const name={actual:'Actual performance',health:'Business health',reminders:'Reminders',...features};
   const metric=(parent,k,v)=>{const a=el(parent,'p');el(a,'small',k);el(a,'strong',v)};
-  function widget(k){const n=el(content,'section');n.className='card retention-widget';el(n,'h2',name[k]);switch(k){
+  function widget(k){const n=el(content,'section');n.className='card retention-widget';n.classList.toggle('wide-widget',state.wideWidgets?.includes(k)===true);el(n,'h2',name[k]);switch(k){
   case 'actual':{el(n,'small',report.current.from+' – '+report.current.to+' · recorded transactions');const grid=el(n,'div');grid.className='retention-metrics';for(const [label,v] of [['Revenue',report.a.income],['Expenses',report.a.expense],['Profit',report.a.net],['Cash movement',report.a.cash]])metric(grid,label,money(v));if(report.goal?.target)el(n,'p','Profit goal: '+money(report.goal.actual)+' of '+money(report.goal.target));link(n,'Full business report','reports.html');break;}
   case 'health':{for(const x of Retention.health(state,rows,today)){const line=el(n,'p');el(line,'strong',x.name+' · ');const status=el(line,'span',x.status==='unknown'?'Not enough data':x.status==='good'?'Good':x.status==='watch'?'Watch':'Needs attention');status.className='health-'+x.status;}link(n,'How indicators are calculated','reports.html?tab=health');break;}
   case 'reminders':{el(n,'p',notices.length?notices.length+' reminder(s) need review':'No active reminders.');for(const x of notices.slice(0,3))link(el(n,'p'),x.date+' · '+x.label,x.route);link(n,'Manage reminders','reports.html?tab=reminders');break;}
@@ -135,7 +135,9 @@ function dashboard(){
     el(n,'small','Full-to-full intervals count on the closing fill date. Fleet MPG uses total matched miles and gallons for each fuel type.');
     link(n,'Trucking overview','trucking.html');
   }
-  for(const k of pref.order)if(!pref.hidden.includes(k))widget(k);
+  const grid=el(content,'div');grid.className='widget-grid';
+  for(const k of pref.order)if(!pref.hidden.includes(k)){widget(k);grid.append(content.lastElementChild);}
+
 }
 function dashboardSettings(){
   const pref=Retention.prefs(state),links=dashboardLinks(window.RoadCommercial?.status);
@@ -143,26 +145,58 @@ function dashboardSettings(){
   el(content,'h1','Dashboard settings');
   el(content,'p','Customize the dashboard for this business. Changes are saved automatically.');
   const back=el(content,'a','Return to dashboard');back.href='workspace.html?home=1';
+  const shortcuts=el(content,'section');shortcuts.className='card';
+  el(shortcuts,'h2','Bottom navigation');
+  const defaults=['Home','Ledger','Quick Add','Reports'],selected=state.shortcuts||defaults,choices=navigationChoices(state.job);
+  const slots=Array.from({length:4},(_,i)=>{
+    const select=el(el(shortcuts,'label','Shortcut '+(i+1)),'select');
+    select.setAttribute('aria-label','Shortcut '+(i+1));
+    select.add(new Option('Unused',''));for(const k of Object.keys(choices))select.add(new Option(k,k));
+    select.value=selected[i]||'';return select;
+  });
+  btn(shortcuts,'Save shortcuts',async()=>{
+    const values=slots.map(s=>s.value).filter(Boolean);
+    if(new Set(values).size!==values.length)throw Error('Choose each shortcut once.');
+    state.shortcuts=values;await save();location.reload();
+  });
+  btn(shortcuts,'Reset shortcuts',async()=>{delete state.shortcuts;await save();location.reload();});
   const prefs=el(content,'section');prefs.className='card ek-dashboard-settings';
   el(prefs,'h2','Customize dashboard and navigation');
   const persist=async(next)=>{state.retention={...pref,...next};await save();render();};
   const period=el(el(prefs,'label','Reporting period'),'select');for(const [k,l] of [['week','Week to date'],['month','Month to date']])period.add(new Option(l,k));period.value=pref.period;period.onchange=()=>persist({period:period.value}).catch(e=>feedback.textContent=e.message);
-  el(prefs,'h3','Widgets');for(const [i,k] of pref.order.entries()){const line=el(prefs,'div');line.className='retention-preference';const label=el(line,'label'),check=el(label,'input');check.type='checkbox';check.checked=!pref.hidden.includes(k);label.append(' '+name[k]);check.onchange=()=>persist({hidden:check.checked?pref.hidden.filter(x=>x!==k):[...pref.hidden,k]}).catch(e=>feedback.textContent=e.message);for(const [delta,labelText] of [[-1,'↑'],[1,'↓']]){const b=btn(line,labelText,()=>{const order=pref.order.slice();[order[i],order[i+delta]]=[order[i+delta],order[i]];return persist({order})});b.disabled=i+delta<0||i+delta>=pref.order.length;b.setAttribute('aria-label','Move '+name[k]+(delta<0?' up':' down'));}}
+  el(prefs,'h3','Widgets');for(const [i,k] of pref.order.entries()){const line=el(prefs,'div');line.className='retention-preference';const label=el(line,'label'),check=el(label,'input');check.type='checkbox';check.checked=!pref.hidden.includes(k);label.append(' '+name[k]);check.onchange=()=>persist({hidden:check.checked?pref.hidden.filter(x=>x!==k):[...pref.hidden,k]}).catch(e=>feedback.textContent=e.message);const wide=el(line,'label','Wide '),size=el(wide,'input');size.type='checkbox';size.checked=state.wideWidgets?.includes(k)===true;size.onchange=async()=>{state.wideWidgets=(state.wideWidgets||[]).filter(x=>x!==k);if(size.checked)state.wideWidgets.push(k);await save();};for(const [delta,labelText] of [[-1,'↑'],[1,'↓']]){const b=btn(line,labelText,()=>{const order=pref.order.slice();[order[i],order[i+delta]]=[order[i+delta],order[i]];return persist({order})});b.disabled=i+delta<0||i+delta>=pref.order.length;b.setAttribute('aria-label','Move '+name[k]+(delta<0?' up':' down'));}}
   el(prefs,'h3','Quick actions');for(const [k,l] of links.filter(([k])=>!['billing','support','admin'].includes(k)&&!(state.job==='truck'&&k==='quotes'))){const label=el(prefs,'label'),check=el(label,'input');check.type='checkbox';check.checked=!pref.quickHidden.includes(k);label.append(' '+l);check.onchange=()=>persist({quickHidden:check.checked?pref.quickHidden.filter(x=>x!==k):[...pref.quickHidden,k]}).catch(e=>feedback.textContent=e.message);}
   el(prefs,'small','Hidden shortcuts remain in All tools & shortcuts. Sidebar navigation is unaffected.');
-  btn(prefs,'Reset dashboard layout',()=>persist({order:Retention.widgets.slice(),hidden:[],quickHidden:Retention.prefs({}).quickHidden.slice(),period:'week'}));
+  btn(prefs,'Reset dashboard layout',()=>{state.wideWidgets=[];return persist({order:Retention.widgets.slice(),hidden:[],quickHidden:Retention.prefs({}).quickHidden.slice(),period:'week'});});
 }
 function render(){
   content.replaceChildren();const step=state.step;
   if(step===5 && registry[state.job]){
     if(new URLSearchParams(location.search).get('settings')==='dashboard'&&!BookStore.readOnly)return dashboardSettings();
-    return dashboard();
+    if(new URLSearchParams(location.search).has('tools')){
+      el(content,'h1','More');const tools=el(content,'div');tools.className='actions workspace-nav';
+      for(const [,label,url] of dashboardLinks(window.RoadCommercial?.status)){const a=el(tools,'a',label);a.href=url;}
+      for(const {label,href} of businessShortcuts(state.job)){const a=el(tools,'a',label);a.href=href;}
+      const settings=el(tools,'a','Customize navigation and dashboard');settings.href='workspace.html?settings=dashboard';return;
+    }
+    dashboard();
+    if(state.guide && state.guide!=='dismissed'){
+      const guide=el(content,'details');guide.id='first-time-guide';guide.className='card';guide.open=state.guide==='active';content.prepend(guide);
+      el(guide,'summary','First-time setup');el(guide,'p','Your business profile is ready. Continue with these steps at your own pace.');
+      const steps=[['Business information','workspace.html?settings=1'],...(state.job==='truck'?[['Add your truck','trucking.html']]:state.job==='mechanic'?[['Open shop tools','mechanic.html']]:[]),['Record your first transaction','finance.html?tab=ledger&add=expense'],['Configure backups','backup.html']];
+      for(const [label,url] of steps){const a=el(el(guide,'p'),'a',label);a.href=url;}
+      btn(guide,'Resume later',async()=>{state.guide='paused';await save();render();});
+      btn(guide,'Explore dashboard and finish',async()=>{state.guide='dismissed';await save();render();});
+      btn(guide,'Dismiss guide',async()=>{state.guide='dismissed';await save();render();});
+    }
+    return;
   }
   el(content,'p','Step '+step+' of 5');el(content,'h1',pages[step-1]);
   const form=el(content,'form');form.id='wizard';form.className='qform card';
   if(state.complete){form.dataset.editSettings='';el(form,'h2',pages[step-1]+' settings');}
   if(step===1)profile(form);if(step===2)bills(form);if(step===3)operating(form);if(step===4)fields(form,state.goals,goals);
   const actions=el(form,'div');actions.className='actions';actions.dataset.cardAction='';
+  if(!state.complete&&state.guide&&state.job)btn(actions,'Skip remaining setup',async()=>{state.complete=true;state.guide='paused';await go(5);});
   if(step>1)btn(actions,'Back',()=>go(step-1));btn(actions,'Save progress',save);
   if(state.complete)btn(actions,'Return to dashboard',()=>{if(form.reportValidity() && registry[state.job])return go(5);});
   const next=el(actions,'button',step===4?(state.job==='mechanic'&&!state.complete?'Open ledger':'Open dashboard'):'Continue');next.type='submit';next.className='primary';
