@@ -148,10 +148,12 @@ try{
  await button('Save fuel changes',edit).click();
  await edit.waitFor({state:'detached'});
  const closingCard=page.locator('.ledger-tap-card').filter({hasText:'B close'});
+ await closingCard.locator('.transaction-detail > summary').click();
  await closingCard.getByText(/5\.63 MPG/).waitFor();
  const corrected=page.locator('.ledger-tap-card').filter({hasText:'B partial one'});
  page.once('dialog',dialog=>dialog.accept());
  await button('Delete entry',corrected).click();
+ await closingCard.locator('.transaction-detail > summary').click();
  await closingCard.getByText(/9\.00 MPG/).waitFor();
  const final=await ledger();
  const originalPartial=saved.find(r=>r.party==='B partial one');

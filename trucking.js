@@ -15,7 +15,7 @@ const own=x=>!truck||x.truck===truck;
 function truckInput(p,v=truck){return input(p,'Truck',v||data.trucks[0]?.name||'','text',[['','Choose truck'],...data.trucks.map(x=>x.name)]);}
 function mustTruck(t){if(!data.trucks.some(x=>x.name===t))throw Error('Add and select a truck first.');return t}
 function requireText(s,label){if(!s.trim())throw Error('Enter '+label+'.');return s.trim()}
-function metric(p,label,v){const n=el(p,'p');el(n,'strong',label+': ');n.append(String(v));}
+function metric(p,label,v){const n=el(p,'p');n.className='workbook-metric';el(n,'strong',label+': ');n.append(String(v));}
 function editor(title){view.replaceChildren();const p=card(view,title);p.id='truck-editor';return p}
 function list(title){view.replaceChildren();el(view,'h2',title);return view}
 async function save(next,ledger=rows){if(busy)throw Error('Save already running.');busy=true;try{validate(ledger);const p={...profile,trucking:next};await BookStore.setItems({[key]:JSON.stringify(p),[ledgerKey]:JSON.stringify(ledger)});profile.trucking=next;data=next;rows=ledger;say('Saved to your business.');}finally{busy=false;}}

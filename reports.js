@@ -6,7 +6,7 @@ function el(p,t,s){const x=document.createElement(t);if(s!==undefined)x.textCont
 function card(p,t,key){const x=el(p,'section');x.className='card';if(key)x.dataset.cardId=key;el(x,'h2',t);return x}
 function btn(p,s,fn){const b=el(p,'button',s);b.type='button';b.onclick=async()=>{if(busy||b.disabled)return;b.disabled=true;try{await fn()}catch(e){status.textContent=e.message}finally{b.disabled=false}};return b}
 function field(p,label,v,type='text'){const l=el(p,'label',label),x=el(l,'input');x.type=type;if(type==='checkbox')x.checked=!!v;else x.value=v;return x}
-function metric(p,l,v){const x=el(p,'p');el(x,'strong',l+': ');x.append(String(v))}
+function metric(p,l,v){const x=el(p,'p');x.className='workbook-metric';el(x,'strong',l+': ');x.append(String(v))}
 function table(p,heads,rows){const w=el(p,'div');w.className='retention-table';const t=el(w,'table'),h=el(t,'tr');heads.forEach(x=>el(h,'th',x));for(const a of rows){const r=el(t,'tr');a.forEach(x=>el(r,'td',String(x)))}}
 async function save(next){busy=true;try{await BookStore.setItem(key,JSON.stringify({...profile,retention:next}));profile.retention=next;pref=R.prefs(profile);status.textContent='Preferences saved.'}finally{busy=false}}
 function render(){view.replaceChildren();nav.replaceChildren();for(const [k,l] of [['summary','Business reports'],['health','Business health'],['reminders','Reminders & preferences']]){const b=btn(nav,l,()=>{tab=k;render()});if(k===tab)b.setAttribute('aria-current','page')}({summary,health,reminders})[tab]()}
