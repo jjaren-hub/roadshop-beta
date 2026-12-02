@@ -67,7 +67,8 @@ function edit(r){
 function ask(title,detail,fn){$('question').textContent=title;$('detail').textContent=detail;pending=fn;$('confirm').showModal()}
 function receiveBackup(raw){try{const obj=JSON.parse(raw);if(obj.format!=='roadshop-v1')throw Error();const incoming=validate(obj.entries),known=new Set(rows.map(r=>r.id)),fresh=incoming.filter(r=>!known.has(r.id));if(!fresh.length)return notifyUser('No new entries in this backup.');ask('Import '+fresh.length+' entries?',(incoming.length-fresh.length)+' matching entries will keep their current version.',async()=>{if(await save([...rows,...fresh]))notifyUser('Backup imported.')})}catch{notifyUser('Invalid backup. Your current records are safe.')}}
 window.receiveBackup=receiveBackup;
-$('form').onsubmit=async e=>{e.preventDefault();if(savingEntry||$('saveEntry').hidden)return;savingEntry=true;$('saveEntry').disabled=true;$('remove').disabled=true;try{const cents=parseAmount($('amount').value);if(!cents)return alert('Enter a positive amount with up to two decimal places.');const r={id:editing??crypto.randomUUID(),cents};for(const k of ['trade','type','category','date','ref','note'])r[k]=$(k).value.trim();if(!r.category){r.category=$('custom-category').value.trim();if(!r.category||r.category.length>100){$('custom-category').focus();return alert('Enter a category name of 1–100 characters.');}}if(!Finance.day(r.date)||r.date>localDate())return alert('Enter actual transaction date.');const old=editing?rows.find(x=>x.id===editing):null;if(editing&&(!old||Finance.entryMode(old,businessProfile,rows)!=='simple'))return notifyUser('This entry must be corrected in its original module.');let next=r;try{if(old)next=Finance.editSimple(old,r,businessProfile,rows)}catch(e){return alert(e.message)}if(Finance.duplicate(next,ledgerRows().filter(x=>x.id!==r.id))&&!confirm('Possible duplicate. Confirm this is a separate transaction.'))return;if(await save(editing?rows.map(old=>old.id===editing?next:old):[...rows,next])){$('editor').close();$('month').value=r.date.slice(0,7);if($('scope').value!=='All trades')$('scope').value=r.trade;render()}}finally{savingEntry=false;$('saveEntry').disabled=false;$('remove').disabled=false}};
+async function commitLedgerEntry(r,entryId){if(!Finance.day(r.date)||r.date>localDate())return alert('Enter actual transaction date.');const old=entryId?rows.find(x=>x.id===entryId):null;if(entryId&&(!old||Finance.entryMode(old,businessProfile,rows)!=='simple'))return notifyUser('This entry must be corrected in its original module.');let next=r;try{if(old)next=Finance.editSimple(old,r,businessProfile,rows)}catch(e){return alert(e.message)}if(Finance.duplicate(next,ledgerRows().filter(x=>x.id!==r.id))&&!confirm('Possible duplicate. Confirm this is a separate transaction.'))return;if(await save(entryId?rows.map(old=>old.id===entryId?next:old):[...rows,next])){$('month').value=r.date.slice(0,7);if($('scope').value!=='All trades')$('scope').value=r.trade;render();return true}}
+$('form').onsubmit=async e=>{e.preventDefault();if(savingEntry||$('saveEntry').hidden)return;savingEntry=true;$('saveEntry').disabled=true;$('remove').disabled=true;try{const cents=parseAmount($('amount').value);if(!cents)return alert('Enter a positive amount with up to two decimal places.');const r={id:editing??crypto.randomUUID(),cents};for(const k of ['trade','type','category','date','ref','note'])r[k]=$(k).value.trim();if(!r.category){r.category=$('custom-category').value.trim();if(!r.category||r.category.length>100){$('custom-category').focus();return alert('Enter a category name of 1–100 characters.');}}if(await commitLedgerEntry(r,editing))$('editor').close();}finally{savingEntry=false;$('saveEntry').disabled=false;$('remove').disabled=false}};
 $('remove').onclick=()=>{if(savingEntry||!healthy||phone&&!phone.canWrite())return;
   const projected=ledgerRows().find(x=>x.id===editing&&x.id.startsWith('payment-'));
   if(projected){ask('Delete mistaken quote payment?',WorkPayments.correctionMessage,async()=>{if(savingEntry)return;savingEntry=true;$('remove').disabled=true;try{
@@ -81,5 +82,36 @@ $('export-ledger').onclick=()=>{try{if(!healthy)throw Error('Ledger could not be
 $('backup').onclick=()=>{if(phone)return phone.backup();const a=document.createElement('a');a.download='earnkeep-backup.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'roadshop-v1',entries:rows})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('restore').onclick=()=>{if(phone&&!phone.canWrite())return notifyUser('An active subscription is required to import entries.');if(phone)phone.restore();else $('file').click()};
 $('file').onchange=async()=>{const f=$('file').files[0];if(f&&f.size<=12*1024*1024+128)receiveBackup(await f.text());else notifyUser('File is too large.');$('file').value=''};
-$('add').onclick=()=>edit(null);$('close').onclick=()=>$('editor').close();$('trade').onchange=$('type').onchange=options;$('scope').onchange=$('month').onchange=render;$('account').onclick=()=>page(true);$('home').onclick=()=>page(false);$('buy').onclick=()=>phone.subscribe();$('manage').onclick=()=>phone.manage();$('refresh').onclick=()=>phone.refreshPlan();
+$('add').onclick=()=>{
+  edit(null);if(!$('editor').open)return;
+  const description=$('short-description').value.trim();
+  $('type').value=$('short-type').value;options();
+  if(description){$('category').value=[...$('category').options].some(o=>o.value===description)?description:'';customCategoryVisibility();$('custom-category').value=description;}
+  $('amount').value=$('short-amount').value;
+};$('close').onclick=()=>$('editor').close();$('trade').onchange=$('type').onchange=options;$('scope').onchange=$('month').onchange=render;$('account').onclick=()=>page(true);$('home').onclick=()=>page(false);$('buy').onclick=()=>phone.subscribe();$('manage').onclick=()=>phone.manage();$('refresh').onclick=()=>phone.refreshPlan();
 $('month').value=localDate().slice(0,7);try{rows=validate(JSON.parse(phone?phone.read():BookStore.getItem('roadshop-ledger-v1')||'[]'))}catch{healthy=false;notifyUser('Could not read the ledger. Editing is disabled to protect existing records.')}page(new URLSearchParams(location.search).get('settings')==='1');render();
+
+function shortTrade(){return workspaceTrade||($('scope').value==='Mechanic'?'Mechanic':'Trucking');}
+function suggestCategories(){
+  const choices=entryCategoryOptions(shortTrade(),$('short-type').value,rows);
+  $('short-categories').replaceChildren(...choices.map(value=>new Option(value,value)));
+}
+$('short-type').addEventListener('change',suggestCategories);
+$('scope').addEventListener('change',suggestCategories);
+suggestCategories();
+$('inline-entry').onsubmit=async event=>{
+  event.preventDefault();
+  if(savingEntry||!healthy)return;
+  if(BookStore.readOnly||phone&&!phone.canWrite())return notifyUser('An active subscription is required to add entries.');
+  const category=$('short-description').value.trim(),cents=parseAmount($('short-amount').value);
+  if(!category){$('short-description').focus();return notifyUser('Enter a description.');}
+  if(!cents){$('short-amount').focus();return notifyUser('Enter a positive amount with up to two decimal places.');}
+  const row={id:crypto.randomUUID(),category,cents,type:$('short-type').value,trade:shortTrade(),date:localDate(),ref:'',note:''};
+  const submit=event.currentTarget.querySelector('button');savingEntry=true;submit.disabled=true;
+  try{
+    if(await commitLedgerEntry(row,null)){
+      $('short-description').value='';$('short-amount').value='';suggestCategories();
+      notifyUser('Transaction added.');$('short-description').focus();
+    }
+  }finally{savingEntry=false;submit.disabled=false;}
+};
