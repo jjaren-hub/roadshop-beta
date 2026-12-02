@@ -173,6 +173,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export filtered CSV'}).click();
  const stream=await (await download).createReadStream();let csv='';for await(const part of stream)csv+=part;
  assert(csv.includes('Fixture supplies'));assert(!csv.includes('Fixture rent'));
+ await page.locator('.ledger-tap-card').filter({hasText:'Fixture supplies'}).locator('.transaction-detail > summary').click();
  const edit=page.getByRole('button',{name:'Edit',exact:true});await edit.click();
  await page.getByLabel('Amount ($)',{exact:true}).fill('42.50');await page.getByRole('button',{name:'Save confirmed transaction'}).click();
  await page.getByRole('heading',{name:'Fixture supplies · $42.50'}).waitFor();await page.getByRole('button',{name:'Fixture supplies · $42.50',exact:true}).click();
