@@ -77,7 +77,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
   await widget.getByText(new RegExp('^Week of '+observation.week)).waitFor();
   assert.equal(await widget.getByText(/Refresh unavailable/).count(),0);
  }
- if(job==='mechanic'){await page.getByRole('heading',{name:'Profit & loss',exact:true}).waitFor();await dashboardNav();}
+ if(job==='mechanic'){await page.getByRole('heading',{name:'Ledger',exact:true}).waitFor();await dashboardNav();}
  await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'light');assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(244, 246, 242)');await page.evaluate(()=>RoadTheme.set('dark'));assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(16, 22, 23)');assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].job,job);assert.equal((await localSpaces())[0].books['roadshop-profile-v2'].complete,true);
  await page.getByText('Quick shortcuts',{exact:true}).click();
   const shortcut=await page.locator('#content .dashboard-nav a[data-tool=finance]').first().evaluate(a=>({height:a.getBoundingClientRect().height,bg:getComputedStyle(a).backgroundColor,fg:getComputedStyle(a).color}));assert(shortcut.height>=38&&shortcut.height<=48);assert.equal(shortcut.bg,'rgb(192, 233, 120)');assert.equal(shortcut.fg,'rgb(21, 32, 12)');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -130,7 +130,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  // Root/app launch is occupation-aware; only completed mechanic workspaces get permanent tabs.
  await page.goto(root+'ledger.html');
  if(job==='mechanic'){
-   await page.getByRole('heading',{name:'Profit & loss',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'Ledger',exact:true}).waitFor();
    const tabs=page.getByRole('navigation',{name:'Business navigation'});
    assert.equal(await tabs.locator('button, a').count(),3);
    const menu=page.locator('.ek-side-toggle');if(await menu.isVisible())await menu.click();
@@ -140,7 +140,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    for(const route of ['workspace.html','mechanic.html','finance.html','reports.html','insights.html','tax-planning.html']){
      await page.goto(root+route);await tabs.waitFor();assert.equal(await tabs.locator('a').count(),3);assert.equal(await tabs.getByRole('link',{name:'Ledger',exact:true}).getAttribute('href'),'ledger.html?ledger');assert.equal(await tabs.getByRole('link',{name:'Quotes',exact:true}).getAttribute('href'),'quotes.html');
    }
-   await tabs.getByRole('link',{name:'Ledger',exact:true}).click();await page.getByRole('heading',{name:'Profit & loss',exact:true}).waitFor();
+   await tabs.getByRole('link',{name:'Ledger',exact:true}).click();await page.getByRole('heading',{name:'Ledger',exact:true}).waitFor();
  }else{await page.getByRole('heading',{name:'Fixture '+trade,exact:true}).waitFor();const tabs=page.getByRole('navigation',{name:'Business navigation'});await tabs.waitFor();
    if(job==='truck'){
      assert.equal(await tabs.getByRole('link',{name:'Quotes',exact:true}).count(),0);
@@ -158,7 +158,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
      assert.equal(await page.getByLabel('Accounting classification',{exact:true}).inputValue(),'expense');
      await page.getByRole('button',{name:'Cancel',exact:true}).click();
      await tabs.getByRole('link',{name:'Ledger',exact:true}).click();
-     await page.getByRole('heading',{name:'Profit & loss',exact:true}).waitFor();
+     await page.getByRole('heading',{name:'Ledger',exact:true}).waitFor();
      await tabs.waitFor();
      assert.deepEqual(await tabs.locator('a, button').allTextContents(),['Ledger','Add load','Add Fuel','Add expense','More']);
      await page.goto(root+'workspace.html?home=1');await page.getByText('All tools & shortcuts',{exact:true}).click();await page.getByRole('link',{name:'Quotes (optional)',exact:true}).click();
@@ -183,7 +183,21 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  page.once('dialog',d=>d.accept());await page.getByRole('dialog').getByRole('button',{name:'Delete entry',exact:true}).click();
  await page.getByRole('heading',{name:'Fixture supplies · $42.50',exact:true}).waitFor({state:'detached'});assert.equal((await localSpaces())[0].books['roadshop-ledger-v1'].filter(r=>r.category==='Fixture supplies').length,0);
  // Classic ledger editor: create, tap, change, save and delete a standalone entry.
- await page.goto(root+'?ledger');await page.locator('#add').click();
+ await page.goto(root+'?ledger');
+ await page.getByRole('heading',{name:'Ledger',exact:true}).waitFor();
+ const short=page.locator('#inline-entry');
+ assert(await short.isVisible());assert.equal(await page.locator('#ledger-report').evaluate(n=>n.open),false);
+ await short.getByLabel('Description').fill('Fixture inline expense');
+ await short.getByLabel('Type',{exact:true}).selectOption('Expense');
+ await short.getByLabel('Amount ($)').fill('12.34');
+ await short.getByRole('button',{name:'Add transaction'}).click();
+ const inlineRow=page.locator('#rows button').filter({hasText:'Fixture inline expense'});
+ await inlineRow.waitFor();await page.reload();await inlineRow.waitFor();
+ if(job==='truck'&&process.env.EARNKEEP_LEDGER_SCREENSHOT)await page.screenshot({path:process.env.EARNKEEP_LEDGER_SCREENSHOT});
+ await page.locator('#ledger-report > summary').click();assert(await page.locator('#net').isVisible());
+ await inlineRow.click();assert.equal(await page.locator('#amount').inputValue(),'12.34');
+ await page.locator('#remove').click();await page.locator('#accept').click();await inlineRow.waitFor({state:'detached'});
+ await page.locator('#add').click();
  await page.locator('#category').selectOption('');await page.locator('#custom-category').fill('Fixture custom income');await page.locator('#amount').fill('1.11');await page.locator('#saveEntry').click();await page.locator('#editor').waitFor({state:'hidden'});
  await page.locator('#add').click();assert(await page.locator('#category option').allTextContents().then(x=>x.includes('Fixture custom income')));await page.locator('#close').click();
  await page.locator('#rows button').filter({hasText:'Fixture custom income'}).click();assert.equal(await page.locator('#category').inputValue(),'Fixture custom income');await page.locator('#remove').click();await page.locator('#accept').click();await page.locator('#editor').waitFor({state:'hidden'});
@@ -577,7 +591,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
     const switchMechanic=async (name,id)=>{
       await page.goto(root+'account.html?switch=1');
       await Promise.all([page.waitForURL(url=>/\/ledger(?:\.html)?$/.test(url.pathname)),button(name).click()]);
-      await page.getByRole('heading',{name:'Profit & loss',exact:true}).waitFor();
+      await page.getByRole('heading',{name:'Ledger',exact:true}).waitFor();
       await page.waitForFunction(expected=>{try{return BookStore.id===expected&&!document.body.hasAttribute('data-auth-pending')}catch{return false}},id);
       assert.deepEqual(await page.evaluate(()=>({id:BookStore.id,owner:BookStore.ownerId,profile:JSON.parse(BookStore.getItem(Planning.key)).profile.business})),{id,owner:uid,profile:name});
       await dashboardNav();
