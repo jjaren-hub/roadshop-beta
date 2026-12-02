@@ -363,6 +363,7 @@ try {
   await awaitDenied(page.getByRole('dialog'));
   await press('Cancel');
   check(await snapshot(),original,'add and edit left original book byte-equivalent');
+  await page.locator('.ledger-tap-card').filter({hasText:'Fictional subscription expense'}).locator('.transaction-detail > summary').click();
   confirm();await press('Delete entry');
   await awaitDenied(page.locator('#feedback'));
   check(await snapshot(),original,'delete attempt preserved all fictional records');

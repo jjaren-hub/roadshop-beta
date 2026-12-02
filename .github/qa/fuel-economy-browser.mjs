@@ -142,6 +142,7 @@ try{
  console.log('PASS all 11 expenses in ledger totals and unchanged CSV schema, amounts and row count');
 
  const partialCard=page.locator('.ledger-tap-card').filter({hasText:'B partial one'});
+ await partialCard.locator('.transaction-detail > summary').click();
  await button('Edit fuel purchase',partialCard).click();
  const edit=page.getByRole('dialog',{name:'Edit fuel purchase',exact:true});
  await label('Diesel gallons',edit).fill('60');
@@ -152,6 +153,7 @@ try{
  await closingCard.getByText(/5\.63 MPG/).waitFor();
  const corrected=page.locator('.ledger-tap-card').filter({hasText:'B partial one'});
  page.once('dialog',dialog=>dialog.accept());
+ await corrected.locator('.transaction-detail > summary').click();
  await button('Delete entry',corrected).click();
  await closingCard.locator('.transaction-detail > summary').click();
  await closingCard.getByText(/9\.00 MPG/).waitFor();
