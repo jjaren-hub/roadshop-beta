@@ -21,6 +21,7 @@ try {
   assert.equal(await frame.locator('body').evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(external,[]);
   await p.goto(root);await p.getByRole('link',{name:'Explore Live Demo'}).waitFor();
+  await p.locator('.privacy-card').getByText('Your personal Google Drive',{exact:true}).waitFor();
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(await p.evaluate(()=>[new Date(2026,10,30),new Date(2026,11,1),new Date(2027,0,1)].map(seasonalBanner)),['earnkeep-banner.webp','holiday.webp','earnkeep-banner.webp']);
   await p.close();

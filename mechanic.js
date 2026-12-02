@@ -9,7 +9,7 @@ function card(p,title,key){const x=el(p,'section');x.className='card';if(key)x.d
 let actionBusy=false;
 function button(p,label,fn){const b=el(p,'button',label);b.type='button';b.onclick=async()=>{if(busy||actionBusy||b.disabled)return;actionBusy=true;b.disabled=true;try{await fn()}catch(e){say(e.message||'Operation failed.')}finally{actionBusy=false;b.disabled=false}};return b}
 function field(p,label,v='',type='text',choices){const l=el(p,'label',label),x=el(l,choices?'select':type==='textarea'?'textarea':'input');if(choices){for(const a of choices){const [k,t]=Array.isArray(a)?a:[a,a];x.add(new Option(t,k));}}else if(type!=='textarea'){x.type=type;if(type==='number'){x.min='0';x.step='any'}}if(type==='checkbox')x.checked=!!v;else x.value=v??'';x.setAttribute('aria-label',label);return x}
-const val=x=>x.type==='checkbox'?x.checked:x.value.trim(),values=f=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,val(v)])),metric=(p,k,v)=>{const e=el(p,'p');el(e,'strong',k+': ');e.append(String(v))};
+const val=x=>x.type==='checkbox'?x.checked:x.value.trim(),values=f=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,val(v)])),metric=(p,k,v)=>{const e=el(p,'p');e.className='workbook-metric';el(e,'strong',k+': ');e.append(String(v))};
 const upsert=(a,x)=>a.some(y=>y.id===x.id)?a.map(y=>y.id===x.id?x:y):[...a,x];
 async function save(next,nextRows=rows){if(busy)throw Error('Save in progress');busy=true;try{validate(nextRows);await BookStore.setItems({[Planning.key]:JSON.stringify({...profile,mechanic:next}),[key]:JSON.stringify(nextRows)});profile.mechanic=next;data=next;rows=nextRows;say('Saved to your business.')}finally{busy=false}}
 async function saveJob(j,r=rows){await save({...data,jobs:upsert(data.jobs,j)},r)}

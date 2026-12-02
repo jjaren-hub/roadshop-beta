@@ -432,3 +432,126 @@ html body nav.business-tabs>.navlink{flex:1 1 0;min-width:0;max-width:150px;min-
 .widget-grid{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.widget-grid>.card{margin:0;min-width:0;padding:12px}
 @media(min-width:700px){.widget-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wide-widget{grid-column:1/-1}}
 header.earnkeep-header img{max-height:115px}
+
+/* Shared workbook presentation for browser and standalone app routes. */
+@media screen {
+  html main > h1, html main .dashboard-title-row h1 {
+    font-size:clamp(1.45rem,4vw,2rem);
+    line-height:1.15;
+    margin-block:.45em;
+    overflow-wrap:anywhere;
+  }
+  html main .card {
+    margin-block:8px;
+    padding:clamp(10px,1.6vw,16px);
+    border-radius:10px;
+    min-width:0;
+  }
+  html main .disclosure-heading, html main .card > h2 {
+    font-size:clamp(1rem,2.6vw,1.18rem);
+    line-height:1.3;
+  }
+  html main :is(.qgrid,.retention-metrics,.ledger-filters) {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));
+    gap:8px;
+    align-items:start;
+  }
+  html main .qform:not([hidden]) > label, html main fieldset > label {
+    display:grid;
+    gap:4px;
+    margin-block:6px;
+    min-width:0;
+  }
+  html main :is(.totals,.retention-metrics) {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));
+    gap:8px;
+    font-variant-numeric:tabular-nums;
+  }
+  html main .retention-metrics > p {padding:9px;margin:0;min-width:0}
+  html main .totals > div {min-width:0;overflow-wrap:anywhere}
+  html main :is(.row,.fleet-row-heading) {gap:8px;padding-block:6px;min-height:44px}
+  html main .row b {font-variant-numeric:tabular-nums}
+  html main .card.ledger-tap-card {
+    padding:5px 10px;
+    margin-block:0;
+    border-width:0 0 1px;
+    border-radius:0;
+    box-shadow:none;
+  }
+  html main .ledger-tap-card h2 {margin:0}
+  html main .ledger-tap-card .ledger-row-open {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    min-height:44px;
+    padding:4px 0;
+    width:100%;
+    text-align:start;
+    font-size:1rem;
+  }
+  html .ledger-row-open b {white-space:nowrap;font-variant-numeric:tabular-nums}
+  html .transaction-detail > summary {cursor:pointer;min-height:44px;align-content:center;color:var(--ek-text)}
+  html .ledger-tap-card .actions {margin-block:2px;gap:6px}
+  html .ledger-tap-card .actions > button {margin:0}
+  html main .widget-grid {gap:8px}
+  html main .widget-grid > .card {margin:0}
+  html .business-tabs {background:var(--ek-surface);border-top:1px solid var(--ek-line)}
+  html :is(main,dialog) :where(input,select,textarea,button):focus-visible {
+    outline:2px solid var(--ek-focus);
+    outline-offset:2px;
+  }
+  html :is(main,dialog) :is(input:not([type]),input:is([type=text],[type=email],[type=password],[type=number],[type=date],[type=search],[type=tel],[type=url]),select,textarea) {
+    box-sizing:border-box;
+    max-width:100%;
+    min-width:0;
+    min-height:44px;
+    padding:7px 9px;
+    border:1px solid var(--ek-line);
+    border-radius:7px;
+    background:var(--ek-input);
+    color:var(--ek-text);
+    font:inherit;
+    font-size:1rem;
+  }
+  html:not([data-theme=light]) :is(main,dialog) :is(input,select,textarea) {color-scheme:dark}
+  html:not([data-theme=light]) option {background:var(--ek-input);color:var(--ek-text)}
+  html main :is(button,summary), html dialog button {min-height:44px}
+  html main button:not(.primary,.danger-action,.disclosure-toggle,.ledger-row-open,.row,[aria-pressed],.perdiem-day):where(:not(:disabled)) {border-radius:7px}
+  @media(min-width:640px) {
+    html .qform:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+    html .qform > :not(label) {grid-column:1/-1}
+    html .card.ledger-tap-card {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center}
+    html .ledger-tap-card > :not(h2,.actions) {grid-column:1/-1}
+    html .ledger-tap-card > .actions {grid-column:2;grid-row:1}
+  }
+}
+
+@media screen {
+  html main .card:not([hidden]):has(> .workbook-metric) {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));
+    gap:6px 10px;
+  }
+  html main .card:has(> .workbook-metric) > :not(.workbook-metric) {grid-column:1/-1}
+  html main .workbook-metric {
+    margin:0;
+    padding:7px 9px;
+    border:1px solid var(--ek-line);
+    border-radius:7px;
+    font-variant-numeric:tabular-nums;
+    overflow-wrap:anywhere;
+  }
+  html main .workbook-metric strong {display:block;font-size:.9rem;color:var(--ek-muted)}
+  @media(min-width:640px) {
+    html main .card:not([hidden]):has(> label + label):not(:has(> .workbook-metric)) {
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:8px 14px;
+      align-items:start;
+    }
+    html main .card:has(> label + label) > :not(label) {grid-column:1/-1}
+  }
+}
