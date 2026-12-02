@@ -43,6 +43,9 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
     await page.waitForFunction(n=>document.querySelector('.ek-section-select option:checked')?.textContent==='Section: '+n,name);
   }
  await page.goto(root);await page.getByRole('heading',{name:'Know your numbers. Own your success.'}).waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await page.locator('script[src*="cloud/"]').count(),0);const getStarted=page.getByRole('link',{name:'Get started'}).first();const subscriptionEntry=(await getStarted.getAttribute('href'))==='subscribe.html';await getStarted.click();if(subscriptionEntry)await page.getByRole('link',{name:'Create account',exact:true}).click();await page.getByRole('heading',{name:'Create your EarnKeep account'}).waitFor();await page.locator('#guest').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark');assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(16, 22, 23)');await page.evaluate(()=>RoadTheme.set('light'));assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark');assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(16, 22, 23)');assert.equal(await page.evaluate(()=>RoadTheme.get()),'light');await page.reload();await page.locator('#guest').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark');assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('button[value=signup]')).backgroundColor),'rgb(192, 233, 120)');
+ assert.equal(await page.locator('html').getAttribute('data-layout-mode'),'simple');
+ // The detailed workflow suite also covers customers with an explicit Full preference.
+ await page.evaluate(()=>localStorage.setItem('earnkeep-layout-mode','full'));
  await page.goto(root+'finance.html');await page.waitForURL(url=>/\/account(?:\.html)?$/.test(url.pathname));await page.locator('#guest').waitFor();
  await page.locator('#email').fill(user.email);await page.locator('#password').fill('fictional-password');if(job==='other'){
    const expectedCallback=new URL(new URL(root).origin==='https://earnkeep.app'?'account':'account.html',root).href;
@@ -115,10 +118,11 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  }
  if(job==='truck'){
    const booksBefore=JSON.stringify((await localSpaces())[0].books);
+   await page.evaluate(()=>localStorage.removeItem('earnkeep-layout-mode'));
    await page.goto(root+'workspace.html?tools=1');
    await page.locator('#content').getByRole('link',{name:'App settings',exact:true}).click();
    const layout=page.getByLabel('App layout',{exact:true});
-   assert.equal(await layout.inputValue(),'full');await layout.selectOption('simple');
+   assert.equal(await layout.inputValue(),'simple');
    await page.goto(root+'workspace.html?home=1');await page.locator('.widget-grid .disclosure-closed').first().waitFor();
    assert.equal(await page.locator('html').getAttribute('data-layout-mode'),'simple');
    const collapsed=page.locator('.widget-grid .disclosure-closed .disclosure-toggle').first();
@@ -262,6 +266,8 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await page.goto(alternate+'account.html');await page.locator('#guest').waitFor();await page.locator('#email').fill(user.email);await page.locator('#password').fill('fictional-password');await page.locator('button[value=login]').click();
    await page.locator('#local-disclosure').waitFor();await page.locator('#local-disclosure-check').check();await page.locator('#local-disclosure-accept').click();await page.locator('#start-setup').waitFor();
    await page.goto(alternate+'backup.html');await page.getByText('0 businesses (including archived).',{exact:false}).waitFor();
+   const restoreSection=page.locator('.card.disclosure-closed').filter({has:page.getByLabel('Backup to restore',{exact:true})}).locator(':scope > .disclosure-heading > button');
+   if(await restoreSection.count())await restoreSection.click();
    await page.getByLabel('Backup to restore',{exact:true}).setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(backup)});await page.getByLabel('Backup password if encrypted',{exact:true}).fill(pw);
    page.once('dialog',d=>d.accept());await button('Inspect and restore backup').click();await page.getByText('Restored 1 new businesses.',{exact:false}).waitFor();
    assert.equal(await page.evaluate(async owner=>(await LocalBooks.list(owner))[0].books['roadshop-ledger-v1'].length,uid),(await page.evaluate(async ({owner,pw,backup})=>(await EarnKeepBackup.decode(backup,owner,pw)).payload.workspaces[0].books['roadshop-ledger-v1'].length,{owner:uid,pw,backup})));
@@ -269,6 +275,8 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    // Verify current snapshot before deletion; the restored revision differs from the original export.
    if(await button('Toggle Delete all local financial data').getAttribute('aria-expanded')==='false')await button('Toggle Delete all local financial data').click();
    await page.getByLabel('Type DELETE LOCAL DATA to confirm',{exact:true}).fill('DELETE LOCAL DATA');await button('Delete local data').click();await page.getByText('Verify an external backup of the current data first.',{exact:true}).waitFor();
+   const verifySection=page.locator('.card.disclosure-closed').filter({has:page.getByLabel('Saved backup file',{exact:true})}).locator(':scope > .disclosure-heading > button');
+   if(await verifySection.count())await verifySection.click();
    const fresh=await page.evaluate(async owner=>EarnKeepBackup.encode(await EarnKeepBackup.snapshot(owner)),uid);
    await page.getByLabel('Saved backup file',{exact:true}).setInputFiles({name:'fresh.json',mimeType:'application/json',buffer:Buffer.from(fresh)});await button('Verify backup file').click();await page.getByText('External file integrity verified.',{exact:false}).waitFor();
    if(await button('Toggle Delete all local financial data').getAttribute('aria-expanded')==='false')await button('Toggle Delete all local financial data').click();

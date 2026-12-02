@@ -18,7 +18,7 @@
 // Layout is a device preference shared by the browser and installed app.
 (()=>{
   const key='earnkeep-layout-mode';
-  function read(){try{return localStorage.getItem(key)==='simple'?'simple':'full'}catch{return 'full'}}
+  function read(){try{return localStorage.getItem(key)==='full'?'full':'simple'}catch{return 'simple'}}
   function apply(mode){
     const root=document.documentElement,changed=root.dataset.layoutMode!==mode;
     root.dataset.layoutMode=mode;
