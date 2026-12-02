@@ -21,49 +21,56 @@ V3 browser checks exercised each fictional business at widths 360, 768 and 1280,
 ## Deployment and limitations
 
 Prepared for publication to GitHub Pages from beta main only. Published verification is tracked separately below when available. Provider workflows use fictional responses. Physical iOS and Android installs, live Google account consent, and real payment collection were outside the executed tests. No campaign-specific offer is promised without billing eligibility.
-.github/V3_PROGRESS.md
-.github/qa/browser-auth-first.mjs
-.github/qa/subscription-browser.mjs
-.github/qa/v3-browser.mjs
-.github/v3/customization.webp
-.github/v3/dashboard.webp
-.github/v3/guide.webp
-.github/v3/landing-desktop.webp
-.github/v3/landing-mobile.webp
-.github/v3/more.webp
-.github/workflows/prelaunch-qa.yml
-account.html
-admin.html
-backup.html
-billing.html
-cards.js
-cloud/bootstrap.js
-demo-preview.webp
-demo-workbook.html
-demo.css
-demo.html
-demo.js
-finance.html
-holiday.webp
-index.html
-insights.html
-landing.css
-ledger.html
-mechanic.html
-navigation.js
-offline.html
-privacy.html
-quotes.html
-reports.html
-seasonal.js
-style.css
-subscribe.html
-subscription-preview.html
-support.html
-sw.js
-tax-planning.html
-terms.html
-trucking.html
-user-guide.html
-workspace.html
-workspace.js
+
+## Published beta
+
+Implementation commit `6adc9e607278d615314499e456a0e7108198f385` merged through [beta PR 27](https://github.com/jjaren-hub/roadshop-beta/pull/27) as `491a26f1740e976f7198b61511a2a04b4c299e66`. [GitHub Pages deployment](https://github.com/jjaren-hub/roadshop-beta/actions/runs/46924317260) succeeded. All 88 checked published assets matched the release bytes. The [beta quality gate](https://github.com/jjaren-hub/roadshop-beta/actions/runs/46924328125) passed, including all authenticated fictional workspaces, public demo and subscription checks against the deployed beta. Independent remote Chromium checks also passed demo isolation, reset and fuel-economy edits and deletion. Two initial independent remote runs timed out during authenticated navigation and subscription recovery. The GitHub-hosted tests for both passed against this same deployment. Production received no release writes.
+
+## Modified files
+
+- `.github/V3_PROGRESS.md`
+- `.github/qa/browser-auth-first.mjs`
+- `.github/qa/subscription-browser.mjs`
+- `.github/qa/v3-browser.mjs`
+- `.github/v3/customization.webp`
+- `.github/v3/dashboard.webp`
+- `.github/v3/guide.webp`
+- `.github/v3/landing-desktop.webp`
+- `.github/v3/landing-mobile.webp`
+- `.github/v3/more.webp`
+- `.github/workflows/prelaunch-qa.yml`
+- `account.html`
+- `admin.html`
+- `backup.html`
+- `billing.html`
+- `cards.js`
+- `cloud/bootstrap.js`
+- `demo-preview.webp`
+- `demo-workbook.html`
+- `demo.css`
+- `demo.html`
+- `demo.js`
+- `finance.html`
+- `holiday.webp`
+- `index.html`
+- `insights.html`
+- `landing.css`
+- `ledger.html`
+- `mechanic.html`
+- `navigation.js`
+- `offline.html`
+- `privacy.html`
+- `quotes.html`
+- `reports.html`
+- `seasonal.js`
+- `style.css`
+- `subscribe.html`
+- `subscription-preview.html`
+- `support.html`
+- `sw.js`
+- `tax-planning.html`
+- `terms.html`
+- `trucking.html`
+- `user-guide.html`
+- `workspace.html`
+- `workspace.js`
