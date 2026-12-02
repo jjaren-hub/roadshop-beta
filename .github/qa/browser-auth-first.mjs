@@ -275,6 +275,8 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    // Verify current snapshot before deletion; the restored revision differs from the original export.
    if(await button('Toggle Delete all local financial data').getAttribute('aria-expanded')==='false')await button('Toggle Delete all local financial data').click();
    await page.getByLabel('Type DELETE LOCAL DATA to confirm',{exact:true}).fill('DELETE LOCAL DATA');await button('Delete local data').click();await page.getByText('Verify an external backup of the current data first.',{exact:true}).waitFor();
+   const verifySection=page.locator('.card.disclosure-closed').filter({has:page.getByLabel('Saved backup file',{exact:true})}).locator(':scope > .disclosure-heading > button');
+   if(await verifySection.count())await verifySection.click();
    const fresh=await page.evaluate(async owner=>EarnKeepBackup.encode(await EarnKeepBackup.snapshot(owner)),uid);
    await page.getByLabel('Saved backup file',{exact:true}).setInputFiles({name:'fresh.json',mimeType:'application/json',buffer:Buffer.from(fresh)});await button('Verify backup file').click();await page.getByText('External file integrity verified.',{exact:false}).waitFor();
    if(await button('Toggle Delete all local financial data').getAttribute('aria-expanded')==='false')await button('Toggle Delete all local financial data').click();
