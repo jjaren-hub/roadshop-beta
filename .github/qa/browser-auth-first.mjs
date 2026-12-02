@@ -118,7 +118,10 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  await page.goto(root+'workspace.html?settings=dashboard');
  if(job==='truck'){
    const wide=page.getByLabel('Wide',{exact:true}).first();await wide.check();await page.evaluate(()=>window.flushWorkspaceDraft());await page.reload();assert(await wide.isChecked());
-   await page.getByRole('button',{name:'Reset dashboard layout'}).click();await page.waitForFunction(()=>state.wideWidgets.length===0);
+   const previousWidthControl=await wide.elementHandle();
+   await page.getByRole('button',{name:'Reset dashboard layout'}).click();
+   await previousWidthControl.waitForElementState('hidden');
+   assert.equal(await wide.isChecked(),false);
  }
  const pins=job==='truck'?['Ledger','Add load','Add Fuel','Add expense']:['Ledger','Quotes','',''];
  for(let i=0;i<4;i++)await page.getByLabel('Shortcut '+(i+1),{exact:true}).selectOption(pins[i]);
