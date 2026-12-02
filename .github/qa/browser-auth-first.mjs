@@ -150,9 +150,12 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
  }
  await businessNav.getByRole('link',{name:'More',exact:true}).click();
  await page.locator('#content').getByRole('link',{name:'Edit bottom navigation',exact:true}).click();
- await page.getByRole('heading',{name:'Edit bottom navigation'}).waitFor();
+ await page.getByRole('heading',{name:'Customize your navigation'}).waitFor();
  const pins=job==='truck'?['Ledger','Add load','Add Fuel','Add expense']:['Ledger','Quotes','',''];
- for(let i=0;i<4;i++)await page.getByLabel('Shortcut '+(i+1),{exact:true}).selectOption(pins[i]);
+ const checklist=page.locator('.shortcut-checklist');
+ while(await checklist.locator('input:checked').count())await checklist.locator('input:checked').first().uncheck();
+ for(const pin of pins.filter(Boolean))await checklist.getByRole('checkbox',{name:pin,exact:true}).check();
+ assert.deepEqual(await page.locator('.shortcut-preview > span').allTextContents(),[...pins.filter(Boolean),'More']);
  await page.getByRole('button',{name:'Save shortcuts',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('nav.business-tabs')?.firstElementChild?.textContent==='Ledger');
  // Root/app launch is occupation-aware; only completed mechanic workspaces get permanent tabs.

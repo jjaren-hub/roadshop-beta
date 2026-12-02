@@ -140,22 +140,35 @@ function dashboard(){
 
 }
 function navigationSettings(){
-  el(content,'h1','Edit bottom navigation');
-  const shortcuts=el(content,'section');shortcuts.className='card';
-  el(shortcuts,'p','Choose up to four shortcuts in left-to-right order. More always stays on the bar.');
-  const defaults=['Home','Ledger','Quick Add','Reports'],selected=state.shortcuts||defaults,choices=navigationChoices(state.job);
-  const slots=Array.from({length:4},(_,i)=>{
-    const select=el(el(shortcuts,'label','Shortcut '+(i+1)),'select');
-    select.setAttribute('aria-label','Shortcut '+(i+1));
-    select.add(new Option('Unused',''));for(const k of Object.keys(choices))select.add(new Option(k,k));
-    select.value=selected[i]||'';return select;
-  });
-  btn(shortcuts,'Save shortcuts',async()=>{
-    const values=slots.map(s=>s.value).filter(Boolean);
-    if(new Set(values).size!==values.length)throw Error('Choose each shortcut once.');
-    state.shortcuts=values;await save();location.reload();
-  });
-  btn(shortcuts,'Reset shortcuts',async()=>{delete state.shortcuts;await save();location.reload();});
+  const panel=el(content,'section');panel.className='shortcut-editor';
+  el(panel,'h1','Customize your navigation');
+  el(panel,'p','Select up to four shortcuts. More always stays on the bar.');
+  const choices=navigationChoices(state.job);
+  const selected=[...new Set(state.shortcuts||defaultShortcuts)].filter(k=>Object.hasOwn(choices,k)).slice(0,4);
+  const preview=el(panel,'div');preview.className='shortcut-preview';preview.setAttribute('aria-label','Bottom bar preview');
+  const list=el(panel,'div');list.className='shortcut-checklist';
+  const order=[...new Set([...defaultShortcuts,'Trucks','Fuel','Loads','Settlements','Maintenance','Calculators','Escrows',...Object.keys(choices)])];
+  const inputs=new Map();
+  function refresh(){
+    preview.replaceChildren();
+    for(const label of [...selected,'More']){
+      const item=el(preview,'span');item.append(shortcutIcon(label));el(item,'span',label);
+    }
+    for(const [label,input] of inputs){
+      input.checked=selected.includes(label);
+      input.disabled=!input.checked&&selected.length===4;
+    }
+  }
+  for(const label of order.filter(k=>Object.hasOwn(choices,k))){
+    const row=el(list,'label'),input=el(row,'input');input.type='checkbox';el(row,'span',label);inputs.set(label,input);
+    input.onchange=()=>{if(input.checked)selected.push(label);else selected.splice(selected.indexOf(label),1);refresh();};
+  }
+  refresh();
+  el(panel,'small','Shortcuts appear in the order you select them. Uncheck one to make room.');
+  const actions=el(panel,'div');actions.className='shortcut-editor-actions';
+  btn(actions,'Save shortcuts',async()=>{state.shortcuts=[...selected];await save();location.reload();}).classList.add('primary');
+  btn(actions,'Reset to default',async()=>{delete state.shortcuts;await save();location.reload();});
+
 }
 function dashboardSettings(){
   const pref=Retention.prefs(state),links=dashboardLinks(window.RoadCommercial?.status);
