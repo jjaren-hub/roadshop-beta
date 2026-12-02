@@ -139,14 +139,10 @@ function dashboard(){
   for(const k of pref.order)if(!pref.hidden.includes(k)){widget(k);grid.append(content.lastElementChild);}
 
 }
-function dashboardSettings(){
-  const pref=Retention.prefs(state),links=dashboardLinks(window.RoadCommercial?.status);
-  const name={actual:'Actual performance',health:'Business health',reminders:'Reminders',...features};
-  el(content,'h1','Dashboard settings');
-  el(content,'p','Customize the dashboard for this business. Changes are saved automatically.');
-  const back=el(content,'a','Return to dashboard');back.href='workspace.html?home=1';
+function navigationSettings(){
+  el(content,'h1','Edit bottom navigation');
   const shortcuts=el(content,'section');shortcuts.className='card';
-  el(shortcuts,'h2','Bottom navigation');
+  el(shortcuts,'p','Choose up to four shortcuts in left-to-right order. More always stays on the bar.');
   const defaults=['Home','Ledger','Quick Add','Reports'],selected=state.shortcuts||defaults,choices=navigationChoices(state.job);
   const slots=Array.from({length:4},(_,i)=>{
     const select=el(el(shortcuts,'label','Shortcut '+(i+1)),'select');
@@ -160,6 +156,14 @@ function dashboardSettings(){
     state.shortcuts=values;await save();location.reload();
   });
   btn(shortcuts,'Reset shortcuts',async()=>{delete state.shortcuts;await save();location.reload();});
+}
+function dashboardSettings(){
+  const pref=Retention.prefs(state),links=dashboardLinks(window.RoadCommercial?.status);
+  const name={actual:'Actual performance',health:'Business health',reminders:'Reminders',...features};
+  el(content,'h1','Dashboard settings');
+  el(content,'p','Customize the dashboard for this business. Changes are saved automatically.');
+  const back=el(content,'a','Return to dashboard');back.href='workspace.html?home=1';
+  const editNav=el(content,'a','Edit bottom navigation');editNav.href='workspace.html?settings=navigation';
   const prefs=el(content,'section');prefs.className='card ek-dashboard-settings';
   el(prefs,'h2','Customize dashboard and navigation');
   const persist=async(next)=>{state.retention={...pref,...next};await save();render();};
@@ -172,12 +176,14 @@ function dashboardSettings(){
 function render(){
   content.replaceChildren();const step=state.step;
   if(step===5 && registry[state.job]){
+    if(new URLSearchParams(location.search).get('settings')==='navigation'&&!BookStore.readOnly)return navigationSettings();
     if(new URLSearchParams(location.search).get('settings')==='dashboard'&&!BookStore.readOnly)return dashboardSettings();
     if(new URLSearchParams(location.search).has('tools')){
       el(content,'h1','More');const tools=el(content,'div');tools.className='actions workspace-nav';
+      if(!BookStore.readOnly){const edit=el(tools,'a','Edit bottom navigation');edit.href='workspace.html?settings=navigation';}
       for(const [,label,url] of dashboardLinks(window.RoadCommercial?.status)){const a=el(tools,'a',label);a.href=url;}
       for(const {label,href} of businessShortcuts(state.job)){const a=el(tools,'a',label);a.href=href;}
-      const settings=el(tools,'a','Customize navigation and dashboard');settings.href='workspace.html?settings=dashboard';const appSettings=el(tools,'a','App settings');appSettings.href='ledger.html?ledger&settings=1';return;
+      const settings=el(tools,'a','Dashboard settings');settings.href='workspace.html?settings=dashboard';const appSettings=el(tools,'a','App settings');appSettings.href='ledger.html?ledger&settings=1';return;
     }
     dashboard();
     if(state.guide && state.guide!=='dismissed'){

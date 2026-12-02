@@ -148,6 +148,9 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await previousWidthControl.waitForElementState('hidden');
    assert.equal(await wide.isChecked(),false);
  }
+ await businessNav.getByRole('link',{name:'More',exact:true}).click();
+ await page.locator('#content').getByRole('link',{name:'Edit bottom navigation',exact:true}).click();
+ await page.getByRole('heading',{name:'Edit bottom navigation'}).waitFor();
  const pins=job==='truck'?['Ledger','Add load','Add Fuel','Add expense']:['Ledger','Quotes','',''];
  for(let i=0;i<4;i++)await page.getByLabel('Shortcut '+(i+1),{exact:true}).selectOption(pins[i]);
  await page.getByRole('button',{name:'Save shortcuts',exact:true}).click();
