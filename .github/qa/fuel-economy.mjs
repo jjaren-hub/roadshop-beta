@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const source=['finance','trucking','tax-planning'].map(name=>readFileSync('core/'+name+'.js','utf8')).join('\n');
-const {T,F,Tax}=vm.runInNewContext(source+';({T:Trucking,F:Finance,Tax:TaxPlan})',{structuredClone});
+const source=['finance','trucking','business-planning'].map(name=>readFileSync('core/'+name+'.js','utf8')).join('\n');
+const {T,F}=vm.runInNewContext(source+';({T:Trucking,F:Finance})',{structuredClone});
 const d=T.blank();
 d.trucks=[
  {id:'quarter',name:'Quarter',startingMiles:500000},
@@ -109,7 +109,5 @@ assert.equal(F.total(b).expense,104000);
 assert.equal(F.total([...bOpen,...missing,...bPart2,...bClose]).expense,104000);
 assert.equal(T.periodReport(d,b,'',openingDate,closingDate).expense,104000);
 assert.deepEqual(F.total(dual),F.total(dual.map(({fuel,...row})=>row)));
-const tax=Tax.taxReport([...dual,...b],2026);
-assert.equal(tax.expense,F.total([...dual,...b]).expense);
-assert.equal(tax.selected.length,dual.length+b.length);
+
 console.log('PASS fuel edits, deletions, reversals, period expense totals and accounting independence');

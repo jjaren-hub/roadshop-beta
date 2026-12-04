@@ -114,7 +114,7 @@
 /* Shared beta navigation: presentation only, never changes authorization. */
 (() => {
   const route = location.pathname.split('/').pop().replace(/\.html$/, '');
-  const modules = new Set(['workspace','finance','trucking','mechanic','quotes','ledger','reports','insights','tax-planning']);
+  const modules = new Set(['workspace','finance','trucking','mechanic','quotes','ledger','reports','insights','business-planning']);
   const service = new Set(['billing','support','backup','offline']);
   if (!modules.has(route) && !service.has(route) && route !== 'account') return;
   let side;
@@ -260,7 +260,7 @@
       if(profile.job==='truck')business.push(['Trucking','trucking.html']);
       if(profile.job==='mechanic')business.push(['Mechanic workspace','mechanic.html'],['Quotes & invoices','quotes.html']);
       if(flags?.reports!==false)business.push(['Reports','reports.html']);
-      business.push(['Insights','insights.html'],['Tax planning','tax-planning.html']);
+      business.push(['Insights','insights.html'],['Business planning','business-planning.html']);
       if(flags?.offline!==false)business.push(['Offline entry','offline.html']);
     }
     const canEditBusiness=ready&&!BookStore.readOnly;

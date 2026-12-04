@@ -18,7 +18,7 @@
  function openApp(){if(state==='guest')setScreen('welcome');else if(hasAccess())setScreen('dashboard');else setScreen('restricted')}
  function plan(parent,renew=false){
   const p=el(parent,'section');p.className='preview-plan';el(p,'h3','Basic');const price=el(p,'p','$4.99 / month');price.className='subscribe-price';el(p,'p','1 business workspace · billed monthly · cancel anytime.');
-  const features=el(p,'ul');for(const item of ['Income and expense tracking','Trucking, fuel, maintenance and escrow','Mechanic tools, quotes and invoices','Tax planning, forecasting and reports','PDF and CSV exports'])el(features,'li',item);
+  const features=el(p,'ul');for(const item of ['Income and expense tracking','Trucking, fuel, maintenance and escrow','Mechanic tools, quotes and invoices','Business planning, forecasting and reports','PDF and CSV exports'])el(features,'li',item);
   const a=actions(p);
   if(state==='none')action(a,'Start 7-day free trial',()=>checkout('trial'),true);
   action(a,renew?'Renew subscription':'Subscribe for $4.99/month',()=>checkout('paid'),state!=='none');

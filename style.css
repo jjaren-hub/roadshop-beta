@@ -647,3 +647,9 @@ header.earnkeep-header img{max-height:115px}
  #finance-editor.fuel-entry .fuel-cancel {width:100%}
  .fuel-entry details p:empty {display:none}
 }
+
+.driver-chart {padding:1rem;border:1px solid var(--border,currentColor);border-radius:.75rem;margin:.75rem 0}
+.driver-chart canvas {display:block;width:min(52vw,13rem);height:auto;margin:.75rem auto}
+.driver-chart .chart-category {display:block;text-align:left;margin:.25rem 0}
+.driver-chart button[aria-pressed=true] {border-color:#39b978;font-weight:bold}
+.driver-summary p,.driver-chart p {margin:.45rem 0}

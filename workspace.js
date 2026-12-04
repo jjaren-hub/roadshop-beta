@@ -90,26 +90,96 @@ function operating(form){
   fields(form,data,module.fields);
 }
 function dashboardLinks(commercial){
-  return [['finance','Finances','finance.html'],...(state.job==='truck'?[['truck','Trucking tools','trucking.html'],['quotes','Quotes (optional)','quotes.html']]:[]),...(state.job==='mechanic'?[['mechanic','Mechanic tools','mechanic.html'],['quotes','Legacy quotes','quotes.html']]:[]),['reports','Reports & reminders','reports.html'],['insights','Business insights','insights.html'],['tax','Taxes & planning','tax-planning.html'],['offline','Offline entry','offline.html'],['classic','Classic ledger','ledger.html?ledger'],['backup','Backup & Recovery','backup.html'],['billing','Billing','billing.html'],['support','Help & support','support.html'],...(commercial?.isAdmin?[['admin','Administration','admin.html']]:[])].filter(([k])=>!['reports','offline'].includes(k)||commercial?.flags?.[k]!==false);
+  return [['finance','Finances','finance.html'],...(state.job==='truck'?[['truck','Trucking tools','trucking.html'],['quotes','Quotes (optional)','quotes.html']]:[]),...(state.job==='mechanic'?[['mechanic','Mechanic tools','mechanic.html'],['quotes','Legacy quotes','quotes.html']]:[]),['reports','Reports & reminders','reports.html'],['insights','Business insights','insights.html'],['tax','Business planning','business-planning.html'],['offline','Offline entry','offline.html'],['classic','Classic ledger','ledger.html?ledger'],['backup','Backup & Recovery','backup.html'],['billing','Billing','billing.html'],['support','Help & support','support.html'],...(commercial?.isAdmin?[['admin','Administration','admin.html']]:[])].filter(([k])=>!['reports','offline'].includes(k)||commercial?.flags?.[k]!==false);
 }
+let dashboardMonth=localDay().slice(0,7), chartView='Overview';
+function simpleDashboard(notices){
+  const month=el(el(content,'label','Month'),'input');
+  month.type='month';month.value=dashboardMonth;
+  month.onchange=()=>{if(/^\d{4}-\d{2}$/.test(month.value)){dashboardMonth=month.value;render();}};
+  const entries=WorkPayments.merge(validate(JSON.parse(BookStore.getItem('roadshop-ledger-v1')||'[]')),JSON.parse(BookStore.getItem('roadshop-quotes-v1')||'[]')).filter(row=>row.date.startsWith(dashboardMonth+'-'));
+  const totals=Finance.total(entries),usd=cents=>cash(cents/100);
+  const metrics=el(content,'div');metrics.className='retention-metrics driver-summary';
+  for(const [label,amount] of [['Total revenue',totals.income],['Total expenses',totals.expense],['Net profit',totals.net]]){
+    const item=el(metrics,'p');el(item,'small',label);el(item,'strong',usd(amount));
+  }
+  const chart=el(content,'section');chart.className='driver-chart';
+  const controls=el(chart,'div');controls.className='actions';
+  for(const name of ['Overview','Revenue','Expenses']){
+    const control=btn(controls,name,()=>{chartView=name;render();});
+    control.setAttribute('aria-pressed',String(chartView===name));
+  }
+  const groups=new Map();
+  if(chartView==='Overview'){
+    if(totals.income>=0&&totals.expense>=0){
+      groups.set('Expenses covered by revenue',Math.min(totals.income,totals.expense));
+      groups.set(totals.net<0?'Loss':'Net profit',totals.net);
+      if(entries.length)el(chart,'p',totals.net<0?'Expense coverage and shortfall as shares of total expenses.':'Expenses and profit as shares of total revenue.');
+    }else{
+      el(chart,'p','Net reversals make a revenue allocation unavailable this month. Select Revenue or Expenses to review the adjustments.');
+    }
+  }else{
+    const sign=chartView==='Revenue'?1:-1;
+    for(const row of entries)for(const line of Finance.lines(row)){
+      if(Finance.classes[line.classification][0]===sign){
+        groups.set(line.category,(groups.get(line.category)||0)+line.cents*(row.sign||1));
+      }
+    }
+    if([...groups.values()].some(v=>v<0))el(chart,'p','Percentages use absolute category amounts so reversals remain visible.');
+  }
+  const slices=[...groups].filter(([,amount])=>amount!==0);
+  const size=slices.reduce((sum,[,amount])=>sum+Math.abs(amount),0);
+  if(size){
+    const colors=['#39b978','#e5af52','#61a5ca','#a38bcb','#c98269','#7fb496'];
+    const plot=el(chart,'canvas');plot.width=440;plot.height=440;plot.setAttribute('aria-hidden','true');
+    const ctx=plot.getContext('2d'),legend=el(chart,'div'),detail=el(chart,'p');
+    detail.setAttribute('role','status');
+    let angle=-Math.PI/2;
+    const arcs=slices.map(([label,amount],i)=>{
+      const start=angle,share=Math.abs(amount)/size;
+      angle+=share*2*Math.PI;
+      ctx.beginPath();ctx.moveTo(220,220);ctx.arc(220,220,206,start,angle);ctx.closePath();ctx.fillStyle=colors[i%colors.length];ctx.fill();
+      const description=label+' · '+usd(amount)+' · '+(share*100).toFixed(1)+'%';
+      const button=btn(legend,description,()=>{detail.textContent=description});
+      button.className='chart-category';return {start,end:angle,description};
+    });
+    plot.onclick=event=>{
+      const box=plot.getBoundingClientRect(),x=(event.clientX-box.left)/box.width-.5,y=(event.clientY-box.top)/box.height-.5;
+      if(Math.hypot(x,y)>206/440)return;
+      let theta=Math.atan2(y,x);if(theta< -Math.PI/2)theta+=2*Math.PI;
+      const hit=arcs.find(a=>theta>=a.start&&theta<=a.end);if(hit)detail.textContent=hit.description;
+    };
+  }else if(!entries.length)el(chart,'p','No records this month. Add income or an expense to get started.');
+  else if(chartView!=='Overview'||totals.income>=0&&totals.expense>=0)el(chart,'p','No net activity in this view for the selected month.');
+  if(!BookStore.readOnly){
+    const actions=el(content,'nav');actions.className='actions workspace-nav';
+    for(const kind of ['income','expense'])el(actions,'a','Add '+kind).href='finance.html?tab=ledger&add='+kind;
+  }
+  if(notices.length){
+    const reminders=el(content,'section');el(reminders,'h2','Reminders');
+    for(const notice of notices.slice(0,3))el(el(reminders,'p'),'a',notice.date+' · '+notice.label).href=notice.route;
+    if(notices.length>3)el(reminders,'a','View all reminders').href='reports.html?tab=reminders';
+  }
+}
+
 function dashboard(){
   const mod=registry[state.job],p=state.profile,pref=Retention.prefs(state),today=localDay();
   const raw=validate(JSON.parse(BookStore.getItem('roadshop-ledger-v1')||'[]')),legacy=WorkPayments.rows(JSON.parse(BookStore.getItem('roadshop-quotes-v1')||'[]')),rows=[...new Map([...raw,...legacy].map(r=>[r.id,r])).values()];
   const money=n=>cash(n/100),report=Retention.report(state,rows,today,pref.period),notices=Retention.reminders(state,rows,today);
   const q=forecast(state,today),assumptions=state.operating[state.job]||{};
   const commercial=window.RoadCommercial?.status;logo(content);const titleRow=el(content,'div');titleRow.className='dashboard-title-row';el(titleRow,'h1',p.business);const subscription=el(titleRow,'a','Subscription');subscription.className='dashboard-subscription-link';subscription.href='subscribe.html';if(commercial?.announcement)el(content,'p',commercial.announcement);if(commercial&&!RoadCommercial.access(commercial))el(content,'p','Subscription inactive. Your records are available for viewing and export; new writes require an eligible plan.');el(content,'p',[mod.label,p.subtype].filter(Boolean).join(' · '));
+  if(document.documentElement.dataset.layoutMode==='simple'){simpleDashboard(notices);return;}
   const quick=el(content,'details');el(quick,'summary','Quick shortcuts');const nav=el(quick,'div');nav.className='actions workspace-nav dashboard-nav';
   const links=dashboardLinks(commercial);
   const link=(parent,s,url,tool)=>{const a=el(parent,'a',s);a.href=url;if(tool)a.dataset.tool=tool;};
   for(const [k,label,url] of links)if(!['billing','support','admin'].includes(k)&&!pref.quickHidden.includes(k)&&!(k==='quotes'&&state.hidden.includes('quotes'))&&!(state.job==='truck'&&k==='quotes'))link(nav,label,url,k);
   if(!BookStore.readOnly)btn(nav,'Business settings',()=>go(1)).classList.add('ek-business-settings-fallback');
-  const allTools=el(content,'details');el(allTools,'summary','All tools & shortcuts');const more=el(allTools,'div');more.className='workspace-nav dashboard-nav';for(const [k,label,url] of links)if(!(k==='quotes'&&state.job!=='truck'&&state.hidden.includes('quotes')))link(more,label,url,k);
-  const name={actual:'Actual performance',health:'Business health',reminders:'Reminders',...features};
+  const name={actual:'Actual performance',health:'Business health',reminders:'Reminders and upcoming bills',...features};
   const metric=(parent,k,v)=>{const a=el(parent,'p');el(a,'small',k);el(a,'strong',v)};
   function widget(k){const n=el(content,'section');n.className='card retention-widget';n.classList.toggle('wide-widget',state.wideWidgets?.includes(k)===true);el(n,'h2',name[k]);switch(k){
   case 'actual':{el(n,'small',report.current.from+' – '+report.current.to+' · recorded transactions');const grid=el(n,'div');grid.className='retention-metrics';for(const [label,v] of [['Revenue',report.a.income],['Expenses',report.a.expense],['Profit',report.a.net],['Cash movement',report.a.cash]])metric(grid,label,money(v));if(report.goal?.target)el(n,'p','Profit goal: '+money(report.goal.actual)+' of '+money(report.goal.target));link(n,'Full business report','reports.html');break;}
   case 'health':{for(const x of Retention.health(state,rows,today)){const line=el(n,'p');el(line,'strong',x.name+' · ');const status=el(line,'span',x.status==='unknown'?'Not enough data':x.status==='good'?'Good':x.status==='watch'?'Watch':'Needs attention');status.className='health-'+x.status;}link(n,'How indicators are calculated','reports.html?tab=health');break;}
-  case 'reminders':{el(n,'p',notices.length?notices.length+' reminder(s) need review':'No active reminders.');for(const x of notices.slice(0,3))link(el(n,'p'),x.date+' · '+x.label,x.route);link(n,'Manage reminders','reports.html?tab=reminders');break;}
+  case 'reminders':{const shown=new Set(notices.map(x=>x.id));for(const b of Retention.obligations(state,rows,today,30).filter(b=>!shown.has(b.id)).slice(0,5))link(el(n,'p'),b.date+' · '+b.label+' · '+money(b.amount),b.route);el(n,'p',notices.length?notices.length+' reminder(s) need review':'No active reminders.');for(const x of notices.slice(0,3))link(el(n,'p'),x.date+' · '+x.label,x.route);link(n,'Manage reminders','reports.html?tab=reminders');break;}
   case 'fixed':totals(n);break;
   case 'breakEven':el(n,'p',cash(q.breakEven)+' per week to cover configured operating costs.');if(state.job==='mechanic'&&+assumptions.hourly>0)el(n,'small',(q.breakEven/assumptions.hourly).toFixed(1)+' billed labor hours per week at configured rate.');break;
   case 'target':el(n,'p',cash(q.target)+' per week · '+cash(q.target*52/12)+' per month');el(n,'small','Planning estimate from configured costs and goals.');break;
@@ -136,7 +206,7 @@ function dashboard(){
     link(n,'Trucking overview','trucking.html');
   }
   const grid=el(content,'div');grid.className='widget-grid';
-  for(const k of pref.order)if(!pref.hidden.includes(k)){widget(k);grid.append(content.lastElementChild);}
+  for(const k of pref.order)if(k!=='upcoming'&&!pref.hidden.includes(k)){widget(k);grid.append(content.lastElementChild);}
 
 }
 function navigationSettings(){
@@ -174,7 +244,7 @@ function navigationSettings(){
 }
 function dashboardSettings(){
   const pref=Retention.prefs(state),links=dashboardLinks(window.RoadCommercial?.status);
-  const name={actual:'Actual performance',health:'Business health',reminders:'Reminders',...features};
+  const name={actual:'Actual performance',health:'Business health',reminders:'Reminders and upcoming bills',...features};
   el(content,'h1','Dashboard settings');
   el(content,'p','Customize the dashboard for this business. Changes are saved automatically.');
   const back=el(content,'a','Return to dashboard');back.href='workspace.html?home=1';
@@ -201,7 +271,7 @@ function render(){
       const settings=el(tools,'a','Dashboard settings');settings.href='workspace.html?settings=dashboard';const appSettings=el(tools,'a','App settings');appSettings.href='ledger.html?ledger&settings=1';return;
     }
     dashboard();
-    if(state.guide && state.guide!=='dismissed'){
+    if(state.guide && state.guide!=='dismissed' && document.documentElement.dataset.layoutMode!=='simple'){
       const guide=el(content,'details');guide.id='first-time-guide';guide.className='card';guide.open=state.guide==='active';content.prepend(guide);
       el(guide,'summary','First-time setup');el(guide,'p','Your business profile is ready. Continue with these steps at your own pace.');
       const steps=[['Business information','workspace.html?settings=1'],...(state.job==='truck'?[['Add your truck','trucking.html']]:state.job==='mechanic'?[['Open shop tools','mechanic.html']]:[]),['Record your first transaction','finance.html?tab=ledger&add=expense'],['Configure backups','backup.html']];
@@ -225,3 +295,7 @@ function render(){
   if(state.complete){const legacy=el(content,'a','Open ledger');legacy.href='ledger.html?ledger';}
 }
 render();
+
+document.addEventListener('earnkeep-layout-change',()=>{if(state.step===5)render();});
+window.addEventListener('pageshow',event=>{if(event.persisted&&state.step===5)render();});
+window.addEventListener('storage',()=>{if(state.step===5)render();});
