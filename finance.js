@@ -109,9 +109,6 @@ function fuelEditor(original=null){
   const gallons=f[key+'Gallons']=input(parent,label+' gallons',fuel?.gallons??'','number');
   const price=f[key+'Price']=input(parent,label+' price ($/gal)',fuel?.price??'','number');
   for(const control of [gallons,price]){control.step='any';control.min='0';control.inputMode='decimal';}
-  const fullLabel=el(parent,'label');const full=f[key+'Full']=el(fullLabel,'input');
-  full.type='checkbox';full.checked=fuel?.filledToFull===true;
-  fullLabel.append(' '+label+' filled to full?');
   products.push({gallons,price});
  };
  if(!original||original.category==='Diesel')addProduct(p,'Diesel','diesel');
@@ -127,7 +124,7 @@ function fuelEditor(original=null){
  const search=input(finder,'Search by load number or city','','search');
  const searchStatus=el(finder,'p');searchStatus.setAttribute('role','status');
  const status=el(p,'p');status.className='fuel-total';status.setAttribute('aria-live','polite');
- const values=()=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.type==='checkbox'?v.checked:v.value.trim()]));
+ const values=()=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.value.trim()]));
  const active=load=>!['Delivered','Paid'].includes(load.stage);
  function choices(selected=f.loadId.value){
   const truck=data.trucks.find(x=>x.id===f.truckId.value);

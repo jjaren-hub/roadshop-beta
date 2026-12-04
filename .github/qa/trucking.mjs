@@ -93,7 +93,7 @@ console.log('PASS load records, stages, revenue, payment date, duplicate prevent
  const d=T.blank();d.trucks=[{id:'truck-a',name:'Truck A',startingMiles:1000},{id:'truck-b',name:'Truck B',startingMiles:2000}];d.loads=[{kind:'record',id:'load-a',number:'L-1',truck:'Truck A'}];
  let sequence=0;const uid=()=>'fuel-test-'+(++sequence);
  const v={truckId:'truck-a',date:'2026-11-27',location:'Fuel stop',odometer:'1750',dieselGallons:'100',dieselPrice:'4.259',defGallons:'5',defPrice:'3.50',loadId:'load-a'};
- const q=T.fuelPurchase(v,d,[],'2026-11-27',uid);if(q.total!==44340||q.parts.some(part=>part.filledToFull)||q.added.some(r=>r.ref!=='L-1')||T.currentMileage(d.trucks[0],d,q.added)!==1750||T.currentMileage(d.trucks[1],d,q.added)!==2000)throw Error('Fuel calculations or linking failed.');
+ const q=T.fuelPurchase(v,d,[],'2026-11-27',uid);if(q.total!==44340||q.added.some(r=>r.ref!=='L-1')||T.currentMileage(d.trucks[0],d,q.added)!==1750||T.currentMileage(d.trucks[1],d,q.added)!==2000)throw Error('Fuel calculations or linking failed.');
  const next=T.fuelPurchase({...v,odometer:'1950',dieselGallons:'25',defGallons:'',defPrice:''},d,q.added,'2026-11-27',uid);if(next.miles!==200||next.added.length!==1)throw Error('Second fuel stop failed.');
  for(const change of [{odometer:'-1'},{truckId:'truck-b'},{date:'2026-11-28'},{dieselPrice:'0'}]){let rejected=false;try{T.fuelPurchase({...v,...change},d,q.added,'2026-11-27',uid)}catch{rejected=true}if(!rejected)throw Error('Invalid fuel purchase accepted.');}
  console.log('PASS fuel expense calculations, input validation, load/truck isolation and current mileage');
@@ -104,7 +104,6 @@ console.log('PASS load records, stages, revenue, payment date, duplicate prevent
  const d=T.blank();d.trucks=[{id:'a',name:'A',startingMiles:0},{id:'b',name:'B',startingMiles:0},{id:'c',name:'C',startingMiles:0}];
  let n=0;const id=()=>'load-fuel-'+(++n);
  const v={date:'2026-10-29',location:'Fixture',dieselPrice:'4',defPrice:'3',loadId:''};
- v.dieselFull=true;v.defFull=true;
  const opening=['a','b'].flatMap(truckId=>T.fuelPurchase({...v,date:'2026-10-28',truckId,odometer:'0',dieselGallons:'20',defGallons:'5'},d,[],v.date,id).added);
  const a=T.fuelPurchase({...v,truckId:'a',odometer:'750',dieselGallons:'100',defGallons:'5'},d,opening,v.date,id);
  const b=T.fuelPurchase({...v,date:'2026-11-27',truckId:'b',odometer:'500',dieselGallons:'100',defGallons:'4'},d,a.added,'2026-11-27',id);

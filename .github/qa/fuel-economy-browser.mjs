@@ -89,7 +89,7 @@ try{
   await go('finance.html?tab=ledger&add=fuel');
   const dialog=page.getByRole('dialog',{name:'Add Fuel',exact:true});
   await dialog.waitFor();
-  await dialog.getByRole('checkbox',{name:'Diesel filled to full?'}).waitFor();
+  assert.equal(await dialog.getByRole('checkbox',{name:/filled to full/i,includeHidden:true}).count(),0);
   assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth&&document.documentElement.scrollWidth<=innerWidth));
   assert.equal(await label('Date',dialog).inputValue(),today);
   assert.equal(await dialog.getByLabel(/MPG/).count(),0);
@@ -112,8 +112,6 @@ try{
   for(const [field,value] of [['Date',date],['Location',location],['Truck odometer',odometer],['Diesel gallons',diesel],['Diesel price ($/gal)',diesel?'4':''],['DEF gallons',def],['DEF price ($/gal)',def?'3':'']]){
    if(!field.startsWith('DEF')||def)await label(field,dialog).fill(value);
   }
-  if(/^[AB] (opening|close)$/.test(location))await label('Diesel filled to full?',dialog).check();
-  if(location.startsWith('DEF '))await label('DEF filled to full?',dialog).check();
   const expectedCost=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(diesel)*4+Number(def)*3);
   await dialog.getByText('Purchase total: '+expectedCost,{exact:true}).waitFor();
   assert(await button('Save Fuel Purchase',dialog).evaluate(b=>b.offsetWidth===b.parentElement.clientWidth&&getComputedStyle(b).backgroundColor==='rgb(185, 229, 114)'));
@@ -137,8 +135,7 @@ try{
  await addFuel({truck:'Full tank QA',date:end,location:'Full tank truck, missing odometer',odometer:'-1',diesel:'12',invalid:true});
  const saved=await ledger();
  assert.equal(saved.length,11);
- assert.equal(saved.filter(r=>r.fuel.filledToFull===true).length,6);
- assert.equal(saved.find(r=>r.party==='A opening'&&r.category==='DEF').fuel.filledToFull,false);
+ assert(saved.every(r=>!Object.hasOwn(r.fuel,'filledToFull')));
  assert.equal(saved.reduce((sum,r)=>sum+r.cents,0),242200);
  await go('trucking.html');
  await label('From').fill(end);await label('Through').fill(end);await button('Apply date range').click();
@@ -152,7 +149,7 @@ try{
  await text('Estimated diesel MPG: Awaiting additional purchase');
  await go('workspace.html');
  const fleet=page.locator('[data-card-id="fleet-fuel-economy"]');
- for(const [name,value] of [['Company estimated diesel MPG','6.77 MPG'],['Full-tank diesel MPG','6.77 MPG'],['Full-tank DEF MPG','100.00 MPG']]){
+ for(const [name,value] of [['Company estimated diesel MPG','6.77 MPG'],['Company estimated DEF MPG','69.23 MPG']]){
    await fleet.locator('p').filter({has:page.getByText(name,{exact:true})}).getByText(value,{exact:true}).waitFor();
  }
  await go('reports.html');
@@ -176,6 +173,7 @@ try{
  await partialCard.locator('.transaction-detail > summary').click();
  await button('Edit fuel purchase',partialCard).click();
  const edit=page.getByRole('dialog',{name:'Edit fuel purchase',exact:true});
+ await edit.waitFor();assert.equal(await edit.getByRole('checkbox',{name:/filled to full/i,includeHidden:true}).count(),0);
  assert.equal(await label('Load number',edit).locator('option:checked').textContent(),'Load 1');
  await label('Diesel gallons',edit).fill('60');
  await button('Save fuel changes',edit).click();

@@ -18,7 +18,7 @@ function purchase(truck,fields,rows=[],original=null){
  return T.fuelPurchase({truckId:truck.id,date:today,location:'Fictional fuel stop',dieselPrice:4,...fields},d,rows,today,id,original).added;
 }
 const mpg=(rows,truck=quarter,from,to)=>T.fuelEconomy(rows,truck,from,to).diesel;
-const first=(truck,date,odometer,dieselGallons,more={})=>purchase(truck,{date,odometer,dieselGallons,dieselFull:true,...more});
+const first=(truck,date,odometer,dieselGallons,more={})=>purchase(truck,{date,odometer,dieselGallons,...more});
 const values=reading=>[reading.miles,reading.gallons,reading.mpg];
 const expectedA=[1200,160,7.5],expectedB=[900,150,6];
 
@@ -64,9 +64,9 @@ const duplicateClosing=first(empty,closingDate,100900,15);
 assert.equal(mpg([...b,...duplicateClosing],empty).mpg,900/165);
 console.log('PASS Test B (900 / 150 = 6.00), multiple partial fills, same-day order, duplicate readings and duplicate receipts');
 
-const dualOpen=first(quarter,openingDate,500050,150,{defGallons:5,defPrice:3,defFull:false});
-const defOpen=purchase(quarter,{date:'2026-11-01',odometer:500350,dieselPrice:'',defGallons:7,defPrice:3,defFull:true});
-const defClose=purchase(quarter,{date:closingDate,odometer:500950,dieselPrice:'',defGallons:6,defPrice:3,defFull:true});
+const dualOpen=first(quarter,openingDate,500050,150,{defGallons:5,defPrice:3});
+const defOpen=purchase(quarter,{date:'2026-11-01',odometer:500350,dieselPrice:'',defGallons:7,defPrice:3});
+const defClose=purchase(quarter,{date:closingDate,odometer:500950,dieselPrice:'',defGallons:6,defPrice:3});
 const dual=[...dualOpen,...defOpen,...aClose,...defClose];
 assert.deepEqual(values(T.fuelEconomy(dual,quarter).def),[900,13,900/13]);
 assert.deepEqual(values(mpg(dual)),expectedA);
@@ -74,7 +74,7 @@ assert.deepEqual(values(mpg([...dual,...b],null)),[2100,310,2100/310]);
 assert.equal(T.fuelEconomy([...dual,...b],null).def.mpg,900/13);
 console.log('PASS independent diesel and DEF intervals and gallon-weighted fleet economy across multiple trucks');
 
-const missing=purchase(empty,{date:'2026-11-01',dieselGallons:50,dieselFull:true});
+const missing=purchase(empty,{date:'2026-11-01',dieselGallons:50});
 assert.equal(missing[0].fuel.odometer,'');
 assert.doesNotThrow(()=>missing[0].fuel.odometer.toLocaleString('en-US'));
 assert.equal(missing[0].fuel.mpg,null);
@@ -89,9 +89,9 @@ const sameDayMissing={...missing[0],date:closingDate};
 assert.equal(mpg([...b,sameDayMissing],empty).mpg,null);
 const decreasing=purchase(empty,{date:'2026-11-02',odometer:99999,dieselGallons:25});
 assert.equal(mpg([...b,...decreasing],empty).mpg,900/175);
-const legacyOpen=aOpen.map(r=>({...r,fuel:{...r.fuel,filledToFull:undefined,mpg:1}}));
+const legacyOpen=aOpen.map(r=>({...r,fuel:{...r.fuel,filledToFull:true,mpg:1}}));
 assert.equal(mpg([...legacyOpen,...aClose]).mpg,7.5);
-const legacyPartial=bPart1.map(r=>({...r,fuel:{...r.fuel,truckId:undefined,filledToFull:undefined,mpg:0.01}}));
+const legacyPartial=bPart1.map(r=>({...r,fuel:{...r.fuel,truckId:undefined,filledToFull:false,mpg:0.01}}));
 assert.deepEqual(values(mpg([...bOpen,...legacyPartial,...bPart2,...bClose],empty)),expectedB);
 console.log('PASS missing, invalid and conflicting odometers; legacy expense/gallons retained without assuming a full tank');
 

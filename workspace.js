@@ -228,8 +228,6 @@ function dashboard(){
     const from=report.current.from,to=report.current.to,fmt=Trucking.fuelEconomyLabel,company=Trucking.fuelEconomy(rows,null,from,to);
     el(n,'small',from+' – '+to+' · recorded fuel purchases');
     const grid=el(n,'div');grid.className='retention-metrics';metric(grid,'Company estimated diesel MPG',fmt(company.diesel));metric(grid,'Company estimated DEF MPG',fmt(company.def));
-    const matched=Trucking.fullTankEconomy(rows,null,from,to);
-    metric(grid,'Full-tank diesel MPG',fmt(matched.diesel));metric(grid,'Full-tank DEF MPG',fmt(matched.def));
     const list=el(n,'details');el(list,'summary','MPG by truck');for(const t of state.trucking?.trucks||[]){const e=Trucking.fuelEconomy(rows,t,from,to),line=el(list,'p');el(line,'strong',t.name+' · ');line.append('Diesel '+fmt(e.diesel)+' · DEF '+fmt(e.def));}
     el(n,'small','Running estimate through the selected end date. Fleet MPG combines miles and gallons from valid truck estimates.');
     link(n,'Trucking overview','trucking.html');
