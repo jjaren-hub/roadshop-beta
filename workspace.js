@@ -271,7 +271,6 @@ function navigationSettings(){
 }
 function dashboardSettings(){
   const pref=Retention.prefs(state),links=dashboardLinks(window.RoadCommercial?.status);
-  escrowSummary(raw);
   const name={actual:'Actual performance',health:'Business health',reminders:'Reminders and upcoming bills',...features};
   el(content,'h1','Dashboard settings');
   el(content,'p','Customize the dashboard for this business. Changes are saved automatically.');
