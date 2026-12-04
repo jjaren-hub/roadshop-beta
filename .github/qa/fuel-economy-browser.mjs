@@ -112,6 +112,8 @@ try{
   for(const [field,value] of [['Date',date],['Location',location],['Truck odometer',odometer],['Diesel gallons',diesel],['Diesel price ($/gal)',diesel?'4':''],['DEF gallons',def],['DEF price ($/gal)',def?'3':'']]){
    if(!field.startsWith('DEF')||def)await label(field,dialog).fill(value);
   }
+  if(/^[AB] (opening|close)$/.test(location))await label('Diesel filled to full?',dialog).check();
+  if(location.startsWith('DEF '))await label('DEF filled to full?',dialog).check();
   const expectedCost=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(diesel)*4+Number(def)*3);
   await dialog.getByText('Purchase total: '+expectedCost,{exact:true}).waitFor();
   assert(await button('Save Fuel Purchase',dialog).evaluate(b=>b.offsetWidth===b.parentElement.clientWidth&&getComputedStyle(b).backgroundColor==='rgb(185, 229, 114)'));
@@ -135,7 +137,8 @@ try{
  await addFuel({truck:'Full tank QA',date:end,location:'Full tank truck, missing odometer',odometer:'-1',diesel:'12',invalid:true});
  const saved=await ledger();
  assert.equal(saved.length,11);
- assert.equal(saved.filter(r=>'filledToFull' in r.fuel).length,0);
+ assert.equal(saved.filter(r=>r.fuel.filledToFull===true).length,6);
+ assert.equal(saved.find(r=>r.party==='A opening'&&r.category==='DEF').fuel.filledToFull,false);
  assert.equal(saved.reduce((sum,r)=>sum+r.cents,0),242200);
  await go('trucking.html');
  await label('From').fill(end);await label('Through').fill(end);await button('Apply date range').click();
@@ -149,7 +152,9 @@ try{
  await text('Estimated diesel MPG: Awaiting additional purchase');
  await go('workspace.html');
  const fleet=page.locator('[data-card-id="fleet-fuel-economy"]');
- await fleet.getByText('6.77 MPG',{exact:false}).waitFor();
+ for(const [name,value] of [['Company estimated diesel MPG','6.77 MPG'],['Full-tank diesel MPG','6.77 MPG'],['Full-tank DEF MPG','100.00 MPG']]){
+   await fleet.locator('p').filter({has:page.getByText(name,{exact:true})}).getByText(value,{exact:true}).waitFor();
+ }
  await go('reports.html');
  await text('Estimated diesel MPG: 6.77 MPG');
  console.log('PASS mobile fuel form and results in fleet, truck and reports (7.50 and 6.00 MPG)');
