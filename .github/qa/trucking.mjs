@@ -150,3 +150,29 @@ console.log('PASS load records, stages, revenue, payment date, duplicate prevent
 {
  const eq=(a,b)=>{if(a!==b)throw Error('Expected '+b+' got '+a)},date='2026-11-25';let n=0;const id=()=> 'flat-'+(++n);const v={number:'FLAT-1',truck:'A',pickupCity:'A',deliveryCity:'B',pickupDate:date,deliveryDate:date,stage:'Delivered',loaded:1208,empty:0,routeMiles:1250,payMethod:'flat',flatRate:'2500',linehaul:9,fsc:9,emptyRate:9};const l=T.loadRecord(v,[],date,'flat-load');eq(l.total,250000);eq(l.flatRate,'2500.00');eq(T.loadPaymentParts(l).length,1);const p=T.payLoad(l,[l],[],date,date,{},id);eq(p.rows.length,1);eq(p.rows[0].cents,250000);const d=T.blank();d.loads=[p.record];eq(T.dashboard(d,p.rows,'A',date,date).paidMiles,0);eq(T.dashboard(d,p.rows,'A',date,date).flatLoads,1);eq(T.loadRevenue({...v,payMethod:'mileage',linehaul:2,fsc:0}).total,241600);const q=T.calculate({...v,mpg:10,fuel:4,days:5,dispatch:10,reserve:.1,fixed:100,goal:200});eq(q.gross,250000);eq(q.miles,1250);eq(q.fuelCost,50000);eq(q.net,165000);eq(q.held,12500);eq(q.requiredMiles,null);eq(q.breakEvenFlat,66667);eq(q.requiredFlat,102778);let rejected=false;try{T.loadRevenue({...v,flatRate:''})}catch{rejected=true}eq(rejected,true);console.log('PASS mileage versus flat all-in load rates, actual route estimates and ledger posting');
 }
+
+{
+ const finance=vm.runInNewContext(readFileSync('core/finance.js','utf8')+';Finance');
+ const date='2026-11-24',truck='A',data={...T.blank(),trucks:[{name:truck},{name:'B'}],escrowAccounts:[{truck,id:'security',name:'Security escrow'},{truck,id:'carrier',name:'Carrier escrow'}]};
+ let n=0;const id=()=>'esc-'+(++n),rows=[];
+ const entry=(account,movement,cents,destination)=>T.escrowEntry({account,movement,cents,destination,date,id:id(),truck},rows);
+ rows.push(T.row({id:id(),truck,date,category:'Maintenance escrow contribution',classification:'escrow_out',cents:10000}));
+ const before=JSON.stringify(rows);
+ for(let i=0;i<2;i++)ok(T.escrowAccounts(data,rows,truck).find(a=>a.id==='maintenance').balance===10000,'legacy balance retained');
+ ok(before===JSON.stringify(rows),'reading legacy accounts preserves rows');
+ rows.push(entry('security','Opening balance',5000),entry('carrier','Opening balance',2000));
+ const initial=finance.total(rows),transfer=entry('security','Transfer',1500,'carrier');rows.push(transfer);
+ ok(finance.total(rows).cash===initial.cash&&finance.total(rows).expense===0,'transfer and opening balances have no cash or profit impact');
+ rows.push(finance.reverse(transfer,date,id()));
+ ok(T.escrow(rows,truck).security===5000&&T.escrow(rows,truck).carrier===2000,'one reversal corrects both account histories');
+ rows.push(entry('security','Increase adjustment',500),entry('carrier','Decrease adjustment',200),entry('maintenance','Withdrawal',1000));
+ const lines=['security','carrier'].map(escrowId=>({category:'Carrier deduction',classification:'escrow_out',escrowId,amount:'10'}));
+ const posted=T.post({id:id(),date,truck,number:'42',carrier:'Fleet',net:'-20',lines},[],rows,id);
+ const repair=T.repairRows({id:id(),truck,date,funding:'carrier',accountName:'Carrier escrow',kind:'Repair',amount:'8'},posted.rows,id);
+ const all=[...posted.rows,...repair],balance=T.escrow(all,truck);
+ ok(balance.security===6500&&balance.carrier===2000&&balance.maintenance===9000,'separate settlement destinations, adjustment and funded repair');
+ ok(finance.total(all).expense===800&&T.reconciliation(posted.record,all).difference===0,'repair expensed once and statement reconciles');
+ ok(T.escrowAccounts(data,all,'B').every(a=>a.balance===0),'trucks isolated');
+ ok(T.escrowAccounts({...data,escrowAccounts:data.escrowAccounts.map(a=>({...a,archived:true,name:'Renamed '+a.name}))},all,truck).find(a=>a.id==='security').balance===6500,'archive and rename retain history');
+ console.log('PASS multiple escrow accounts, preservation, opening balances, settlement mapping, transfers, corrections, funded repairs and truck isolation');
+}

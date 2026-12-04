@@ -162,18 +162,30 @@ function simpleDashboard(notices){
   }
 }
 
+function escrowSummary(rows){
+ if(state.job!=='truck')return;
+ const data=state.trucking||{},accounts=Trucking.escrowAccounts(data,rows.filter(r=>r.date<=localDay()),'');
+ if(!accounts.length)return;
+ const panel=el(content,'details');
+ el(panel,'summary','Escrow accounts · '+cash(accounts.reduce((n,a)=>n+a.balance,0)/100));
+ for(const a of accounts){
+  const link=el(el(panel,'p'),'a',(a.truck||'Unassigned')+' · '+a.name+' · '+cash(a.balance/100)+(a.archived?' · Archived':''));
+  link.href='trucking.html?'+new URLSearchParams({tab:'maintenance',truck:a.truck,account:a.id})+'#escrows';
+ }
+}
 function dashboard(){
   const mod=registry[state.job],p=state.profile,pref=Retention.prefs(state),today=localDay();
   const raw=validate(JSON.parse(BookStore.getItem('roadshop-ledger-v1')||'[]')),legacy=WorkPayments.rows(JSON.parse(BookStore.getItem('roadshop-quotes-v1')||'[]')),rows=[...new Map([...raw,...legacy].map(r=>[r.id,r])).values()];
   const money=n=>cash(n/100),report=Retention.report(state,rows,today,pref.period),notices=Retention.reminders(state,rows,today);
   const q=forecast(state,today),assumptions=state.operating[state.job]||{};
   const commercial=window.RoadCommercial?.status;logo(content);const titleRow=el(content,'div');titleRow.className='dashboard-title-row';el(titleRow,'h1',p.business);const subscription=el(titleRow,'a','Subscription');subscription.className='dashboard-subscription-link';subscription.href='subscribe.html';if(commercial?.announcement)el(content,'p',commercial.announcement);if(commercial&&!RoadCommercial.access(commercial))el(content,'p','Subscription inactive. Your records are available for viewing and export; new writes require an eligible plan.');el(content,'p',[mod.label,p.subtype].filter(Boolean).join(' · '));
-  if(document.documentElement.dataset.layoutMode==='simple'){simpleDashboard(notices);return;}
+  if(document.documentElement.dataset.layoutMode==='simple'){simpleDashboard(notices);escrowSummary(raw);return;}
   const quick=el(content,'details');el(quick,'summary','Quick shortcuts');const nav=el(quick,'div');nav.className='actions workspace-nav dashboard-nav';
   const links=dashboardLinks(commercial);
   const link=(parent,s,url,tool)=>{const a=el(parent,'a',s);a.href=url;if(tool)a.dataset.tool=tool;};
   for(const [k,label,url] of links)if(!['billing','support','admin'].includes(k)&&!pref.quickHidden.includes(k)&&!(k==='quotes'&&state.hidden.includes('quotes'))&&!(state.job==='truck'&&k==='quotes'))link(nav,label,url,k);
   if(!BookStore.readOnly)btn(nav,'Business settings',()=>go(1)).classList.add('ek-business-settings-fallback');
+  escrowSummary(raw);
   const name={actual:'Actual performance',health:'Business health',reminders:'Reminders and upcoming bills',...features};
   const metric=(parent,k,v)=>{const a=el(parent,'p');el(a,'small',k);el(a,'strong',v)};
   function widget(k){const n=el(content,'section');n.className='card retention-widget';n.classList.toggle('wide-widget',state.wideWidgets?.includes(k)===true);el(n,'h2',name[k]);switch(k){
@@ -259,6 +271,7 @@ function navigationSettings(){
 }
 function dashboardSettings(){
   const pref=Retention.prefs(state),links=dashboardLinks(window.RoadCommercial?.status);
+  escrowSummary(raw);
   const name={actual:'Actual performance',health:'Business health',reminders:'Reminders and upcoming bills',...features};
   el(content,'h1','Dashboard settings');
   el(content,'p','Customize the dashboard for this business. Changes are saved automatically.');

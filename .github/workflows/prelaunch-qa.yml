@@ -44,5 +44,6 @@ jobs:
           node tests/browser-auth-first.mjs
           node tests/fuel-economy-browser.mjs
           node tests/v3-browser.mjs
+          node tests/escrow-browser.mjs
       - name: Verify subscription states and read-only recovery using fictional billing
         run: node tests/subscription-browser.mjs

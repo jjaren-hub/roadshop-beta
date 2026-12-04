@@ -23,7 +23,7 @@ const net=gross+credits-deductions;const expected=String(s.net||'').trim();if(!/
 const stated=money(expected.replace(/^-/,'') )*(expected.startsWith('-')?-1:1);
 return {gross,deductions,credits,net,stated,difference:net-stated,lines};}
 function duplicate(s,existing){return existing.find(x=>x.id!==s.id&&((normalize(x.carrier)===normalize(s.carrier)&&normalize(x.number)===normalize(s.number))||(s.document?.hash&&x.document?.hash===s.document.hash)));}
-function row({id,date,truck,category,classification,cents,ref='',note='',source='',externalId='',settlement='',equipment=''}){const type=classification==='revenue'?'Income':['expense','interest'].includes(classification)?'Expense':'Transfer';return F.check({id,date,trade:'Trucking',type,category:clean(category),classification,cents,ref:clean(ref),note:clean(note,250),vehicle:clean(truck,180),equipment:clean(equipment,180),settlement:clean(settlement,180),source,externalId,audit:F.audit({},'created',source||'Trucking module')});}
+function row({id,date,truck,category,classification,cents,ref='',note='',source='',externalId='',settlement='',equipment='',escrowId}){const type=classification==='revenue'?'Income':['expense','interest'].includes(classification)?'Expense':'Transfer';return F.check({...(escrowId?{escrowId}:{}),id,date,trade:'Trucking',type,category:clean(category),classification,cents,ref:clean(ref),note:clean(note,250),vehicle:clean(truck,180),equipment:clean(equipment,180),settlement:clean(settlement,180),source,externalId,audit:F.audit({},'created',source||'Trucking module')});}
 // A receipt can have one row per product. Prefer its stable truck ID.
 function fuelTruckMatches(row,truck){
  if(typeof truck==='string')return row.vehicle===truck||row.fuel.truckId===truck;
@@ -279,7 +279,7 @@ function payLoad(load,loads,ledger,date,today,links={},newId){
  }
  return {record:{...load,stage:'Paid',paidDate:date,ledgerIds:ids},rows:[...ledger.map(r=>assigned.get(r.id)||r),...added]};
 }
-function candidates(s,l,ledger){return ledger.filter(r=>r.trade==='Trucking'&&r.date===s.date&&(!r.vehicle||r.vehicle===s.truck)&&!r.settlement&&r.sign!==-1&&!r.splits?.length&&!ledger.some(x=>x.reversalOf===r.id&&x.sign===-1)&&r.cents===l.cents&&F.kind(r)===l.classification&&normalize(r.category)===normalize(l.category));}
+function candidates(s,l,ledger){return ledger.filter(r=>r.trade==='Trucking'&&r.date===s.date&&(!r.vehicle||r.vehicle===s.truck)&&!r.settlement&&r.sign!==-1&&!r.splits?.length&&!ledger.some(x=>x.reversalOf===r.id&&x.sign===-1)&&r.cents===l.cents&&F.kind(r)===l.classification&&(!l.escrowId||(r.escrowId||escrowAccount(r.category))===l.escrowId)&&normalize(r.category)===normalize(l.category));}
 function post(s,existing,ledger,id){
 const result=settlement(s);if(result.difference!==0)throw Error('Settlement must reconcile to the cent before posting.');if(duplicate(s,existing)||existing.some(x=>x.id===s.id&&x.posted)||ledger.some(x=>x.settlement===s.id))throw Error('Duplicate or already posted settlement.');
 const linked=new Map(),added=[],ids=[];
@@ -290,7 +290,7 @@ const r=possible.find(x=>x.id===l.link);if(!r||linked.has(r.id))throw Error('Exi
 linked.set(r.id,{...r,vehicle:s.truck,settlement:s.id,audit:F.audit(r,'linked settlement',s.number)});ids.push(r.id);continue;
 }
 if(possible.length&&l.link!=='new')throw Error('Possible duplicate on line '+(i+1)+'. Link an existing entry or explicitly confirm this is a separate charge.');
-const r=row({id:id(),date:s.date,truck:s.truck,category:l.category,classification:l.classification,cents:l.cents,ref:s.number,note:l.description,source:'trucking-settlement',externalId:s.id+'-'+i,settlement:s.id});added.push(r);ids.push(r.id);
+const r=row({id:id(),date:s.date,truck:s.truck,category:l.category,escrowId:l.escrowId,classification:l.classification,cents:l.cents,ref:s.number,note:l.description,source:'trucking-settlement',externalId:s.id+'-'+i,settlement:s.id});added.push(r);ids.push(r.id);
 }
 const postedRows=[...ledger.map(r=>linked.get(r.id)||r),...added];
 const newMovements=[...added,...ledger.filter(r=>!r.vehicle&&linked.has(r.id)).map(r=>linked.get(r.id))];
@@ -328,17 +328,71 @@ function schedule(v){requireDate(v.due);const count=num(v.count),amount=money(v.
 function lease(l){requireDate(l.start);if(!l.truck||!l.name?.trim()||!Array.isArray(l.schedules)||!l.schedules.length||l.schedules[0].due<l.start)throw Error('Contract, truck, dates and schedule required.');const schedules=l.schedules.map(schedule).sort((a,b)=>a.due.localeCompare(b.due));if(schedules.some((s,i)=>i&&s.due===schedules[i-1].due))throw Error('Schedule changes need a distinct effective date.');const due=[];for(let i=0;i<schedules.length;i++){const s=schedules[i],next=schedules[i+1]?.due;for(let n=0;n<s.count;n++){const d=F.occurrence(s,n);if(next&&d>=next)break;due.push({date:d,cents:s.cents});}}const payments=l.payments||[],used=new Set();for(const p of payments){requireDate(p.date);if(!F.safe(p.cents)||!p.id||used.has(p.id)||p.principal<0||p.interest<0||(p.principal||0)+(p.interest||0)>p.cents)throw Error('Invalid contract payment.');used.add(p.id);}const paidDates=new Set(payments.map(p=>p.due).filter(Boolean));const remaining=due.filter(d=>!paidDates.has(d.date));return {due,remaining,paid:payments.reduce((s,p)=>s+p.cents,0),principal:payments.reduce((s,p)=>s+(p.principal||0),0),interest:payments.reduce((s,p)=>s+(p.interest||0),0),remainingCents:remaining.reduce((s,p)=>s+p.cents,0),buyout:money(l.buyout),completion:remaining.at(-1)?.date||due.at(-1)?.date||null};}
 function changeSchedule(l,v){const s=schedule(v);if(s.due<=l.schedules.at(-1).due||l.payments.some(p=>p.due&&p.due>=s.due))throw Error('Change must start after the existing schedule and all recorded scheduled payments.');const next={...l,schedules:[...l.schedules,s]};lease(next);return next;}
 function recordPayment(l,p){const q=lease(l);requireDate(p.date);const scheduled=q.remaining.find(d=>d.date===p.due);if(!scheduled||l.payments.some(x=>x.id===p.id||x.ledgerIds?.some(i=>p.ledgerIds?.includes(i))))throw Error('Payment already recorded or invalid due date.');if(p.cents!==scheduled.cents)throw Error('This tracker supports full scheduled payments only. Review the schedule before recording a different amount.');const next={...l,payments:[...l.payments,p]};lease(next);return next;}
-function escrowAccount(category){const cat=normalize(category);return cat.includes('tire')?'tire':cat.includes('maintenance')?'maintenance':null;}
-function escrowHistory(rows,truck,through='9999-12-31'){const out=[];for(const r of rows){if(r.trade!=='Trucking'||(truck&&r.vehicle!==truck)||r.date>through)continue;for(const l of F.lines(r)){const account=escrowAccount(l.category);if(!account||!['escrow_out','escrow_in'].includes(l.classification))continue;out.push({id:r.id,date:r.date,truck:r.vehicle||'',account,classification:l.classification,cents:l.cents,delta:l.cents*(r.sign||1)*(l.classification==='escrow_out'?1:-1),ref:r.ref||'',source:r.source||'',reversal:r.sign===-1});}}return out.sort((a,b)=>a.date.localeCompare(b.date));}
-function escrow(rows,truck,through='9999-12-31'){const result={maintenance:0,tire:0};for(const x of escrowHistory(rows,truck,through))result[x.account]+=x.delta;return result;}
-function checkEscrowMovement(rows,v,cents){requireDate(v.date);if(!v.truck||!['maintenance','tire'].includes(v.account)||!['contribution','release'].includes(v.direction)||!F.safe(cents))throw Error('Choose a truck, escrow account, movement and positive amount.');
+function escrowAccount(category){
+ const cat=normalize(category);
+ if(cat.includes('tire'))return 'tire';
+ if(cat.includes('maintenance'))return 'maintenance';
+ const name=cat.replace(/\b(contribution|release|deposit|withdrawal)\b/g,'').trim();
+ return 'legacy:'+ (name||'escrow');
+}
+function escrowHistory(rows,truck,through='9999-12-31'){
+ const out=[];
+ for(const r of rows){
+  if(r.trade!=='Trucking'||(truck&&r.vehicle!==truck)||r.date>through)continue;
+  const append=(account,delta,classification,description)=>out.push({id:r.id,date:r.date,truck:r.vehicle||'',account,classification,cents:Math.abs(delta),delta:delta*(r.sign||1),ref:r.ref||'',source:r.source||'',description,reversal:r.sign===-1});
+  for(const line of F.lines(r)){
+   if(['escrow_out','escrow_in'].includes(line.classification)){
+    append(line.escrowId||r.escrowId||escrowAccount(line.category),line.cents*(line.classification==='escrow_out'?1:-1),line.classification,line.category);
+   }else if(line.classification==='other_transfer'&&r.escrowId&&[1,-1].includes(r.escrowDirection)){
+    append(r.escrowId,line.cents*r.escrowDirection,line.classification,r.category);
+    if(r.escrowDestination)append(r.escrowDestination,line.cents,line.classification,r.category);
+   }
+  }
+ }
+ return out.sort((a,b)=>a.date.localeCompare(b.date));
+}
+function escrow(rows,truck,through='9999-12-31'){
+ const result=Object.assign(Object.create(null),{maintenance:0,tire:0});
+ for(const x of escrowHistory(rows,truck,through))result[x.account]=(result[x.account]||0)+x.delta;
+ return result;
+}
+function escrowAccounts(data,rows,truck){
+ const accounts=new Map(),key=(truck,id)=>JSON.stringify([truck,id]);
+ function add(t,id,name){accounts.set(key(t,id),{truck:t,id,name,archived:false,balance:0});}
+ for(const t of data.trucks||[])for(const id of ['maintenance','tire'])add(t.name,id,id==='maintenance'?'Maintenance escrow':'Tire escrow');
+ for(const a of data.escrowAccounts||[])accounts.set(key(a.truck,a.id),{...a,balance:0});
+ for(const x of escrowHistory(rows,truck)){
+  const k=key(x.truck,x.account);
+  if(!accounts.has(k))add(x.truck,x.account,x.account.startsWith('legacy:')?x.account.slice(7):x.account);
+  accounts.get(k).balance+=x.delta;
+ }
+ return [...accounts.values()].filter(a=>!truck||a.truck===truck);
+}
+function checkEscrowMovement(rows,v,cents){requireDate(v.date);if(!v.truck||!v.account||!['contribution','release'].includes(v.direction)||!F.safe(cents))throw Error('Choose a truck, escrow account, movement and positive amount.');
  const cls=v.direction==='release'?'escrow_in':'escrow_out',reversed=new Set(rows.filter(r=>r.sign===-1).map(r=>r.reversalOf));
  if(escrowHistory(rows,null,v.date).some(x=>x.date===v.date&&(!x.truck||x.truck===v.truck)&&x.account===v.account&&x.classification===cls&&x.cents===cents&&!x.reversal&&!reversed.has(x.id)))throw Error('Possible matching escrow movement already recorded. Review the ledger or settlement first.');
- if(v.direction==='release'){const dates=[v.date,...new Set(escrowHistory(rows,v.truck).filter(x=>x.account===v.account&&x.date>v.date).map(x=>x.date))];if(dates.some(date=>escrow(rows,v.truck,date)[v.account]<cents))throw Error('Insufficient recorded escrow balance on the movement date or a later recorded date. Reconcile contributions first.');}
+ if(v.direction==='release'){const dates=[v.date,...new Set(escrowHistory(rows,v.truck).filter(x=>x.account===v.account&&x.date>v.date).map(x=>x.date))];if(dates.some(date=>(escrow(rows,v.truck,date)[v.account]||0)<cents))throw Error('Insufficient recorded escrow balance on the movement date or a later recorded date. Reconcile contributions first.');}
+}
+function escrowEntry(v,rows){
+ const {id,truck,date,account,movement,cents,destination,ref}=v;
+ const directions={'Opening balance':1,Deposit:1,Withdrawal:-1,Transfer:-1,'Increase adjustment':1,'Decrease adjustment':-1};
+ if(!Object.hasOwn(directions,movement)||!account||!truck||!F.safe(cents))throw Error('Choose an account and positive amount.');
+ const direction=directions[movement],transfer=movement==='Transfer';
+ if(transfer&&(!destination||destination===account))throw Error('Choose a different destination account.');
+ if(movement==='Deposit'||movement==='Withdrawal')checkEscrowMovement(rows,{truck,date,account,direction:direction===1?'contribution':'release'},cents);
+ else if(direction<0){
+  const dates=new Set([date,...escrowHistory(rows,truck).filter(x=>x.date>date&&x.account===account).map(x=>x.date)]);
+  for(const d of dates)if((escrow(rows,truck,d)[account]||0)<cents)throw Error('Insufficient recorded escrow balance.');
+ }
+ const classification=movement==='Deposit'?'escrow_out':movement==='Withdrawal'?'escrow_in':'other_transfer';
+ const entry=row({id,date,truck,escrowId:account,category:'Escrow '+movement.toLowerCase(),classification,cents,ref,source:'trucking-escrow'});
+ if(classification==='other_transfer')entry.escrowDirection=direction;
+ if(transfer)entry.escrowDestination=destination;
+ return entry;
 }
 function serviceReminder(m,data,rows,today){requireDate(today);const t=data.trucks.find(x=>x.name===m.truck||x.id===m.truck);const readings=[t?currentMileage(t,data,rows):null,...data.maintenance.filter(x=>x.truck===m.truck).map(x=>Number(x.odometer)).filter(n=>n>0),Number(m.odometer)||null].filter(n=>Number.isSafeInteger(n)&&n>=0);const odometer=readings.length?Math.max(...readings):null;const byDate=Boolean(m.next&&m.next<=today),byMiles=Boolean(m.nextOdometer&&odometer!==null&&odometer>=m.nextOdometer);return {odometer,byDate,byMiles,due:byDate||byMiles,remainingMiles:m.nextOdometer&&odometer!==null?Math.max(0,m.nextOdometer-odometer):null};}
-function maintenanceRecord(v,today){requireDate(v.date);requireDate(today);if(v.date>today)throw Error('Actual service cannot be dated in the future.');if(!v.truck||!['Repair','Oil change','Tires','Inspection','Other service','Downtime'].includes(v.kind)||!['history','cash','maintenance','tire'].includes(v.funding))throw Error('Choose truck, service type and posting method.');if(v.next){requireDate(v.next);if(v.next<v.date)throw Error('Next service date cannot precede this service.');}const m={...v};for(const k of ['odometer','nextOdometer','downtime'])m[k]=num(v[k],k);if(!Number.isSafeInteger(m.odometer)||!Number.isSafeInteger(m.nextOdometer))throw Error('Use whole odometer readings.');if(m.nextOdometer&&m.odometer&&m.nextOdometer<=m.odometer)throw Error('Next service odometer must exceed service odometer.');money(v.amount);return m;}
-function repairRows(m,ledger,id){const cents=money(m.amount);if(!F.safe(cents))throw Error('Enter a positive repair amount.');if(ledger.some(r=>r.source==='trucking-repair'&&r.externalId?.startsWith(m.id+'-')))throw Error('Repair already posted.');if(ledger.some(r=>r.trade==='Trucking'&&r.date===m.date&&(!r.vehicle||r.vehicle===m.truck)&&r.sign!==-1&&!ledger.some(x=>x.reversalOf===r.id&&x.sign===-1)&&F.lines(r).some(x=>x.cents===cents&&x.classification==='expense'&&/repair|maintenance|oil change|tire|inspection/i.test(x.category))))throw Error('Possible existing repair expense. Use history only and reconcile any escrow release separately.');const common={date:m.date,truck:m.truck,ref:m.id,source:'trucking-repair',note:m.note||m.kind};const out=[row({...common,id:id(),category:'Repairs & maintenance',classification:'expense',cents,externalId:m.id+'-expense'})];if(m.funding==='maintenance'||m.funding==='tire'){checkEscrowMovement(ledger,{truck:m.truck,date:m.date,account:m.funding,direction:'release'},cents);out.push(row({...common,id:id(),category:(m.funding==='maintenance'?'Maintenance':'Tire')+' escrow release',classification:'escrow_in',cents,externalId:m.id+'-release'}));}return out;}
+function maintenanceRecord(v,today){requireDate(v.date);requireDate(today);if(v.date>today)throw Error('Actual service cannot be dated in the future.');if(!v.truck||!['Repair','Oil change','Tires','Inspection','Other service','Downtime'].includes(v.kind)||!v.funding)throw Error('Choose truck, service type and posting method.');if(v.next){requireDate(v.next);if(v.next<v.date)throw Error('Next service date cannot precede this service.');}const m={...v};for(const k of ['odometer','nextOdometer','downtime'])m[k]=num(v[k],k);if(!Number.isSafeInteger(m.odometer)||!Number.isSafeInteger(m.nextOdometer))throw Error('Use whole odometer readings.');if(m.nextOdometer&&m.odometer&&m.nextOdometer<=m.odometer)throw Error('Next service odometer must exceed service odometer.');money(v.amount);return m;}
+function repairRows(m,ledger,id){const cents=money(m.amount);if(!F.safe(cents))throw Error('Enter a positive repair amount.');if(ledger.some(r=>r.source==='trucking-repair'&&r.externalId?.startsWith(m.id+'-')))throw Error('Repair already posted.');if(ledger.some(r=>r.trade==='Trucking'&&r.date===m.date&&(!r.vehicle||r.vehicle===m.truck)&&r.sign!==-1&&!ledger.some(x=>x.reversalOf===r.id&&x.sign===-1)&&F.lines(r).some(x=>x.cents===cents&&x.classification==='expense'&&/repair|maintenance|oil change|tire|inspection/i.test(x.category))))throw Error('Possible existing repair expense. Use history only and reconcile any escrow release separately.');const common={date:m.date,truck:m.truck,ref:m.id,source:'trucking-repair',note:m.note||m.kind};const out=[row({...common,id:id(),category:'Repairs & maintenance',classification:'expense',cents,externalId:m.id+'-expense'})];if(!['history','cash'].includes(m.funding)){checkEscrowMovement(ledger,{truck:m.truck,date:m.date,account:m.funding,direction:'release'},cents);out.push(row({...common,escrowId:m.funding,id:id(),category:(m.accountName||(m.funding==='maintenance'?'Maintenance':'Tire'))+' escrow release',classification:'escrow_in',cents,externalId:m.id+'-release'}));}return out;}
 // Paid mileage is a load/contract metric, not odometer distance. Actual mileage
 // is measured by observed intervals; attribute an interval to its ending date.
 // Never add a manual interval and a fuel interval covering the same odometer range.
@@ -423,6 +477,7 @@ function truckDependencies(data,rows,profile,id){
  for(const [k,label] of [['mileage','Mileage records'],['settlements','Settlements'],['leases','Lease / financing contracts'],['loads','Saved loads'],['maintenance','Maintenance records'],['perdiem','Archived travel records'],['ifta','Archived jurisdiction records']]){
   const count=data[k].filter(x=>matches(x.truck)).length;if(count)links.push({label,count});
  }
+ if(data.escrowAccounts?.some(a=>matches(a.truck)))links.push({label:"Escrow accounts",count:data.escrowAccounts.filter(a=>matches(a.truck)).length});
  const ledger=rows.filter(r=>matches(r.vehicle)||matches(r.equipment)).length;if(ledger)links.push({label:'Ledger transactions (including escrow)',count:ledger});
  const tax=profile?.taxPlanning||{};
  const miles=(tax.mileage||[]).filter(x=>matches(x.vehicle)).length;if(miles)links.push({label:'Archived mileage records',count:miles});
@@ -434,5 +489,5 @@ function deleteTruck(data,rows,profile,id){
  if(links.length)throw Error('Truck has linked records: '+links.map(x=>x.label+' ('+x.count+')').join(', ')+'. Keep its history or correct those records first.');
  return {...data,trucks:data.trucks.filter(x=>x.id!==id)};
 }
-return {activeFuelRows,fuelReadings,fullTankReadings,fullTankEconomy,fuelEconomy,fuelEconomyLabel,loadFuelEstimate,currentMileage,fuelPurchase,loadStages,loadRevenue,loadRecord,loadPaymentParts,loadPaymentMatches,payLoad,defaults,presets,blank,state,suggest,settlement,duplicate,row,candidates,post,reconciliation,defaultsFor,calculate,financing,leasePurchase,schedule,lease,changeSchedule,recordPayment,escrow,escrowHistory,checkEscrowMovement,serviceReminder,maintenanceRecord,repairRows,mileageReport,dashboard,reportRange,periodReport,num,money,requireDate,truckDependencies,deleteTruck};
+return {escrowEntry,escrowAccounts,escrowAccount,activeFuelRows,fuelReadings,fullTankReadings,fullTankEconomy,fuelEconomy,fuelEconomyLabel,loadFuelEstimate,currentMileage,fuelPurchase,loadStages,loadRevenue,loadRecord,loadPaymentParts,loadPaymentMatches,payLoad,defaults,presets,blank,state,suggest,settlement,duplicate,row,candidates,post,reconciliation,defaultsFor,calculate,financing,leasePurchase,schedule,lease,changeSchedule,recordPayment,escrow,escrowHistory,checkEscrowMovement,serviceReminder,maintenanceRecord,repairRows,mileageReport,dashboard,reportRange,periodReport,num,money,requireDate,truckDependencies,deleteTruck};
 })();
