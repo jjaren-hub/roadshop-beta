@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p tests
           cp .github/qa/*.mjs tests/
-          for name in release-static finance trucking fuel-economy mechanic insights business-planning retention reconciliation quote-security commercial offline-vault v2; do
+          for name in release-static finance trucking fuel-economy full-tank mechanic insights business-planning retention reconciliation quote-security commercial offline-vault v2; do
             node "tests/$name.mjs" || exit 1
           done
       - name: Test service worker with Cloudflare-style HTML redirects

@@ -89,7 +89,7 @@ try{
   await go('finance.html?tab=ledger&add=fuel');
   const dialog=page.getByRole('dialog',{name:'Add Fuel',exact:true});
   await dialog.waitFor();
-  assert.equal(await dialog.getByRole('checkbox',{name:/filled to full/i}).count(),0);
+  await dialog.getByRole('checkbox',{name:'Diesel filled to full?'}).waitFor();
   assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth&&document.documentElement.scrollWidth<=innerWidth));
   assert.equal(await label('Date',dialog).inputValue(),today);
   assert.equal(await dialog.getByLabel(/MPG/).count(),0);

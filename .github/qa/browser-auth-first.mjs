@@ -1,3 +1,4 @@
+import {checkChart} from './dashboard-chart.mjs';
 import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {createHash} from 'node:crypto';import {chromium} from 'playwright-core';
 const root=process.env.EARNKEEP_TEST_URL||'http://127.0.0.1:18749/',server=process.env.EARNKEEP_TEST_URL?null:spawn('python3',['-m','http.server','18749','--bind','127.0.0.1'],{stdio:'ignore'});let browser;
 try{
@@ -136,6 +137,10 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    assert.equal(await page.locator('html').getAttribute('data-layout-mode'),'full');
    assert.equal(JSON.stringify((await localSpaces())[0].books),booksBefore);
    console.log('PASS layout switch, reload, module navigation, card expansion and unchanged business books');
+   await page.evaluate(()=>localStorage.setItem('earnkeep-layout-mode','simple'));await page.reload();
+   await page.locator('.driver-summary').waitFor();await checkChart(page,root);
+   await page.evaluate(()=>localStorage.setItem('earnkeep-layout-mode','full'));await page.reload();
+   await page.locator('.widget-grid').waitFor();
  }
  const businessNav=page.getByRole('navigation',{name:'Business navigation'});
  assert.deepEqual(await businessNav.locator('a,button').allTextContents(),['Home','Ledger','Quick Add','Reports','Edit']);

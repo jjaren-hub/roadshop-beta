@@ -103,6 +103,10 @@ function simpleDashboard(notices){
   for(const [label,amount] of [['Total revenue',totals.income],['Total expenses',totals.expense],['Net profit',totals.net]]){
     const item=el(metrics,'p');el(item,'small',label);el(item,'strong',usd(amount));
   }
+  if(!BookStore.readOnly){
+    const actions=el(content,'div');actions.className='driver-actions';
+    for(const kind of ['income','expense'])el(actions,'a','Add '+kind).href='finance.html?tab=ledger&add='+kind;
+  }
   const chart=el(content,'section');chart.className='driver-chart';
   const controls=el(chart,'div');controls.className='actions';
   for(const name of ['Overview','Revenue','Expenses']){
@@ -151,10 +155,6 @@ function simpleDashboard(notices){
     };
   }else if(!entries.length)el(chart,'p','No records this month. Add income or an expense to get started.');
   else if(chartView!=='Overview'||totals.income>=0&&totals.expense>=0)el(chart,'p','No net activity in this view for the selected month.');
-  if(!BookStore.readOnly){
-    const actions=el(content,'nav');actions.className='actions workspace-nav';
-    for(const kind of ['income','expense'])el(actions,'a','Add '+kind).href='finance.html?tab=ledger&add='+kind;
-  }
   if(notices.length){
     const reminders=el(content,'section');el(reminders,'h2','Reminders');
     for(const notice of notices.slice(0,3))el(el(reminders,'p'),'a',notice.date+' · '+notice.label).href=notice.route;
@@ -216,6 +216,8 @@ function dashboard(){
     const from=report.current.from,to=report.current.to,fmt=Trucking.fuelEconomyLabel,company=Trucking.fuelEconomy(rows,null,from,to);
     el(n,'small',from+' – '+to+' · recorded fuel purchases');
     const grid=el(n,'div');grid.className='retention-metrics';metric(grid,'Company estimated diesel MPG',fmt(company.diesel));metric(grid,'Company estimated DEF MPG',fmt(company.def));
+    const matched=Trucking.fullTankEconomy(rows,null,from,to);
+    metric(grid,'Full-tank diesel MPG',fmt(matched.diesel));metric(grid,'Full-tank DEF MPG',fmt(matched.def));
     const list=el(n,'details');el(list,'summary','MPG by truck');for(const t of state.trucking?.trucks||[]){const e=Trucking.fuelEconomy(rows,t,from,to),line=el(list,'p');el(line,'strong',t.name+' · ');line.append('Diesel '+fmt(e.diesel)+' · DEF '+fmt(e.def));}
     el(n,'small','Running estimate through the selected end date. Fleet MPG combines miles and gallons from valid truck estimates.');
     link(n,'Trucking overview','trucking.html');
