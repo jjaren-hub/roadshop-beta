@@ -333,7 +333,7 @@ for(const [job,label,sub,trade] of [['truck','Truck driver','Lease-purchase oper
    await fleetToggle.click();assert.equal(await page.getByLabel('Truck',{exact:true}).inputValue(),'Unsaved unit');
    await fleetToggle.click();await page.reload();await section('Trucks');
    assert.equal(await fleetToggle.getAttribute('aria-expanded'),'false');await fleetToggle.click();
-   await page.getByLabel('Truck',{exact:true}).fill('Fixture 101');await button('Save truck').click();
+   await page.getByLabel('Truck',{exact:true}).fill('Fixture 101');await page.getByLabel('Starting miles',{exact:true}).fill('123456');await button('Save truck').click();await button('Edit truck Fixture 101').waitFor();
    await section('Lease & financing');
    await button('Add lease or financing record').click();
    for(const [label,value] of [['Lease / financing name','Fixture lease'],['Payment amount ($)','1199'],['Number of scheduled payments','42'],['Separate buyout / balloon ($)','4313.25']]){

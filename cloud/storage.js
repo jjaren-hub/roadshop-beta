@@ -99,7 +99,7 @@ const BookStore=(()=>{
   catch(e){status().textContent=e.message||'Device save failed';throw e}finally{busy=false}
  }
 
- async function refresh(){if(!workspace||busy||invalid||document.hidden)return;const before=workspace.revision;const w=await LocalBooks.read(owner,workspace.id);if(busy||invalid||workspace.revision!==before)return;if(!w||w.books[archiveKey]){invalid=true;document.body.setAttribute('data-auth-pending','');sessionStorage.removeItem('roadshop-active-workspace');location.replace('account.html?switch=1');return;}if(w.revision!==before)status().textContent='Business changed in another tab. Reload before saving.';}
+ async function refresh(){if(!workspace||busy||invalid||document.hidden)return;const before=workspace.revision;const w=await LocalBooks.read(owner,workspace.id);if(busy||invalid||workspace.revision!==before)return;if(!w||w.books[archiveKey]){invalid=true;document.body.setAttribute('data-auth-pending','');sessionStorage.removeItem('roadshop-active-workspace');location.replace('account.html?switch=1');return;}if(w.revision!==before){status().textContent='Business changed in another tab. Reload before saving.';document.dispatchEvent(new Event('earnkeep-books-changed'));}}
  async function start(){
   const active='roadshop-active-workspace',redirect=()=>{sessionStorage.removeItem(active);location.replace('account.html');return false};
   if(!api)return redirect();const user=await DeviceSession.user();if(!user)return redirect();owner=user.id;try{const accepted=JSON.parse(local.getItem('earnkeep-backup:'+owner+':disclosure')||'null');if(accepted?.version!==1)return redirect()}catch{return redirect()}

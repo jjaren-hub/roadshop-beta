@@ -185,6 +185,21 @@ function dashboard(){
   case 'target':el(n,'p',cash(q.target)+' per week · '+cash(q.target*52/12)+' per month');el(n,'small','Planning estimate from configured costs and goals.');break;
   case 'upcoming':if(!q.upcoming.length)el(n,'p','No upcoming bills.');for(const b of q.upcoming.slice(0,5))el(n,'p',b.date+' · '+b.name+' · '+cash(+b.amount));link(n,'Recurring bills','finance.html?tab=bills');break;
   }}
+  const grid=el(content,'div');grid.className='widget-grid';
+  const planning=el(grid,'details');el(planning,'summary','Operating costs and targets');
+  for(const k of pref.order){
+    if(k==='upcoming'||pref.hidden.includes(k))continue;
+    widget(k);
+    const item=content.lastElementChild;
+    if(['fixed','breakEven','target'].includes(k))planning.append(item);
+    else grid.insertBefore(item,planning);
+  }
+  if(planning.children.length===1)planning.remove();
+  const insights=el(grid,'details');el(insights,'summary','Detailed business insights');
+  for(const item of report.changes.filter(change=>change.change).slice(0,3)){
+    el(insights,'p',item.category+' · '+money(item.current)+' this period · change '+money(item.change));
+  }
+  el(insights,'a','Open business insights').href='insights.html';
   if(state.job==='truck'){
     const n=el(content,'section');n.className='card retention-widget';n.dataset.cardId='eia-diesel';el(n,'h2','U.S. weekly diesel price');
     const grid=el(n,'div');grid.className='retention-metrics';const price=el(el(grid,'p'),'strong'),change=el(grid,'p'),date=el(n,'small');
@@ -205,8 +220,6 @@ function dashboard(){
     el(n,'small','Running estimate through the selected end date. Fleet MPG combines miles and gallons from valid truck estimates.');
     link(n,'Trucking overview','trucking.html');
   }
-  const grid=el(content,'div');grid.className='widget-grid';
-  for(const k of pref.order)if(k!=='upcoming'&&!pref.hidden.includes(k)){widget(k);grid.append(content.lastElementChild);}
 
 }
 function navigationSettings(){
@@ -299,3 +312,7 @@ render();
 document.addEventListener('earnkeep-layout-change',()=>{if(state.step===5)render();});
 window.addEventListener('pageshow',event=>{if(event.persisted&&state.step===5)render();});
 window.addEventListener('storage',()=>{if(state.step===5)render();});
+
+document.addEventListener('earnkeep-books-changed',()=>{
+  if(state.step===5&&!location.search&&!timer)location.reload();
+});

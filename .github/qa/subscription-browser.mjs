@@ -139,7 +139,7 @@ try {
   await expectText(support,'signed-out support email');
   check(await support.getAttribute('href'),'mailto:support@earnkeep.app','support mailto');
   await go('subscribe.html');
-  await expectText(text(/before applicable taxes.*seven-day free trial.*renews automatically/),'public billing disclosures');
+  await expectText(text(/4\.99 per month.*seven-day free trial.*renews automatically/),'public billing disclosures');
   await expectText(page.getByRole('link',{name:'Create account',exact:true}),'unregistered subscribe');
   await page.getByRole('link',{name:'Create account',exact:true}).click();
   await page.locator('#email').fill(user.email);
